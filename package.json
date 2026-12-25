@@ -1,1 +1,1 @@
-{ "type": "module", "private": true, "scripts": { "test": "node --test tests/*.test.mjs" } }
+{ "type": "module", "private": true, "scripts": { "build": "node scripts/env.mjs", "test": "node --test tests/*.test.mjs" } }
