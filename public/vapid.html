@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body dir="rtl">
+<button id="b">ولّد مفاتيح الإشعارات</button><pre id="o" dir="ltr" style="white-space:pre-wrap;word-break:break-all"></pre>
+<script type="module">
+b.onclick = async () => {
+  const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
+  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', k.publicKey));
+  const pub = btoa(String.fromCharCode(...raw)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+  o.textContent = `PUBLIC:\n${pub}\n\nPRIVATE (secret):\n${JSON.stringify(await crypto.subtle.exportKey('jwk', k.privateKey))}`;
+};
+</script>

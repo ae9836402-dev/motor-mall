@@ -1,0 +1,179 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function allowedPayments(list) { return list is list && list.hasOnly(['direct']); }
+    function approvedStore(uid) {
+      return get(/databases/$(database)/documents/stores/$(uid)).data.status == 'approved';
+    }
+
+    match /admins/{uid} { allow read: if isOwner(uid); }
+
+    match /users/{uid} { allow read, write: if isOwner(uid) || isAdmin(); }
+
+    // رقم المتجر = رقم صاحبه
+    match /stores/{storeId} {
+      allow read: if resource.data.status == 'approved' || isOwner(storeId) || isAdmin();
+      allow create: if isOwner(storeId) && request.resource.data.status == 'pending'
+                    && !request.resource.data.keys().hasAny(['owed', 'commissionMode', 'commissionValue', 'limitOverride'])
+                    && allowedPayments(request.resource.data.paymentMethods);
+      function ord() { return /databases/$(database)/documents/orders/$(request.resource.data.lastOrderId); }
+      function owedOnly() { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owed', 'lastOrderId']); }
+      function accrual() { return owedOnly() && !exists(ord()) && getAfter(ord()).data.customerId == request.auth.uid
+        && getAfter(ord()).data.storeId == storeId
+        && request.resource.data.owed == resource.data.get('owed', 0) + getAfter(ord()).data.commission; }
+      function reversal() { return owedOnly() && get(ord()).data.storeId == storeId && get(ord()).data.status == 'pending'
+        && ((isOwner(storeId) && getAfter(ord()).data.status == 'rejected')
+          || (isOwner(get(ord()).data.customerId) && getAfter(ord()).data.status == 'cancelled'))
+        && request.resource.data.owed == resource.data.get('owed', 0) - get(ord()).data.commission; }
+      function credit() { return isOwner(storeId) && owedOnly() && get(ord()).data.storeId == storeId
+        && get(ord()).data.status == 'issue' && getAfter(ord()).data.status == 'returned'
+        && request.resource.data.owed == resource.data.get('owed', 0) - get(ord()).data.commission; }
+      allow update: if isAdmin() || accrual() || reversal() || credit() || (isOwner(storeId)
+                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'owed', 'lastOrderId', 'idCard', 'commissionMode', 'commissionValue', 'limitOverride'])
+                    && allowedPayments(request.resource.data.paymentMethods));
+      allow delete: if isAdmin();
+    }
+
+    match /parts/{partId} {
+      allow read: if resource.data.published == true || isOwner(resource.data.storeId) || isAdmin();
+      allow create: if isAdmin() || (isOwner(request.resource.data.storeId)
+                    && approvedStore(request.auth.uid));
+      allow update: if isAdmin() || (isOwner(resource.data.storeId)
+                    && request.resource.data.storeId == resource.data.storeId
+                    && approvedStore(request.auth.uid));
+      allow delete: if isAdmin() || isOwner(resource.data.storeId);
+    }
+
+    match /orders/{orderId} {
+      function party(o) { return signedIn() && (request.auth.uid == o.customerId || request.auth.uid == o.storeId || isAdmin()); }
+      function part() { return get(/databases/$(database)/documents/parts/$(request.resource.data.partId)).data; }
+      function moved(from, to) { return resource.data.status == from && request.resource.data.status == to; }
+      allow read: if party(resource.data);
+      // السعر والمتجر والكمية بتتراجع من القطعة نفسها
+      function cfg() { return get(/databases/$(database)/documents/settings/platform).data; }
+      function store() { return /databases/$(database)/documents/stores/$(request.resource.data.storeId); }
+      function off() { return request.resource.data.coupon == '' ? 0 : math.floor(part().price * request.resource.data.qty
+        * get(/databases/$(database)/documents/coupons/$(request.resource.data.storeId + '_' + request.resource.data.coupon)).data.percent / 100.0); }
+      function special(key) { return get(store()).data.get(key, cfg()[key]); }
+      function fee(total) { return request.time.toMillis() <= cfg().get('freeUntilMs', 0) ? 0
+        : (special('commissionMode') == 'fixed' ? special('commissionValue') : math.round(total * special('commissionValue')) / 100.0); }
+      function couponOk() { return request.resource.data.coupon == ''
+        || get(/databases/$(database)/documents/coupons/$(request.resource.data.storeId + '_' + request.resource.data.coupon)).data.active == true; }
+      allow create: if isOwner(request.resource.data.customerId)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.paymentMethod == 'direct'
+        && part().published == true
+        && request.resource.data.storeId == part().storeId
+        && request.resource.data.unitPrice == part().price
+        && request.resource.data.qty is int && request.resource.data.qty > 0
+        && request.resource.data.qty <= part().stock
+        && couponOk() && request.resource.data.discount == off()
+        && request.resource.data.total == part().price * request.resource.data.qty - off()
+        && request.resource.data.commission == (fee(request.resource.data.total) < request.resource.data.total
+             ? fee(request.resource.data.total) : request.resource.data.total)
+        && get(store()).data.get('owed', 0) < get(store()).data.get('limitOverride', cfg().limit)
+        && request.resource.data.returnDays == part().get('returnDays', 0)
+        && getAfter(store()).data.lastOrderId == orderId;
+      function ret() { return getAfter(/databases/$(database)/documents/returns/$(orderId)).data.status; }
+      function fresh(key) { return request.resource.data[key] > request.time.toMillis() - 300000
+                            && request.resource.data[key] < request.time.toMillis() + 300000; }
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'shippedAt', 'receivedAt'])
+        && ((isOwner(resource.data.storeId) && (moved('pending', 'accepted') || moved('pending', 'rejected')
+              || (moved('accepted', 'shipped') && fresh('shippedAt')) || (moved('issue', 'returned') && ret() == 'agreed')))
+         || (isOwner(resource.data.customerId) && (moved('pending', 'cancelled') || (moved('shipped', 'received') && fresh('receivedAt'))
+              || ((moved('shipped', 'issue') || moved('received', 'issue')) && ret() == 'negotiating')
+              || (moved('issue', 'resolved') && ret() == 'withdrawn')))
+         || (isAdmin() && ((moved('issue', 'returned') && ret() == 'approved') || (moved('issue', 'resolved') && ret() == 'denied'))));
+
+      match /messages/{messageId} {
+        function order() { return get(/databases/$(database)/documents/orders/$(orderId)).data; }
+        allow read: if party(order());
+        allow create: if party(order()) && request.resource.data.from == request.auth.uid;
+      }
+    }
+
+    // رقم التقييم = رقم الطلب، فكل طلب له تقييم واحد
+    match /reviews/{orderId} {
+      function order() { return get(/databases/$(database)/documents/orders/$(orderId)).data; }
+      allow read: if true;
+      allow create: if isOwner(order().customerId) && order().status == 'received'
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.partId == order().partId
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1 && request.resource.data.rating <= 5;
+      allow delete: if isAdmin();
+    }
+
+    match /requests/{requestId} {
+      function ownerId() { return get(/databases/$(database)/documents/requests/$(requestId)).data.customerId; }
+      allow read: if signedIn() && (resource.data.customerId == request.auth.uid
+                  || approvedStore(request.auth.uid) || isAdmin());
+      allow create: if isOwner(request.resource.data.customerId);
+      allow delete: if isOwner(resource.data.customerId) || isAdmin();
+      match /offers/{storeId} {
+        allow read: if isOwner(ownerId()) || isOwner(storeId) || isAdmin();
+        allow create, update: if isOwner(storeId) && approvedStore(storeId);
+      }
+    }
+
+    match /settings/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /posts/{id} { allow read: if resource.data.published == true || isAdmin(); allow write: if isAdmin(); }
+    match /ads/{id} { allow read: if resource.data.published == true || isAdmin(); allow write: if isAdmin(); }
+    match /coupons/{id} {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && id.matches(request.auth.uid + '_.+')
+        && request.resource.data.percent > 0 && request.resource.data.percent <= 90;
+      allow delete: if signedIn() && id.matches(request.auth.uid + '_.+');
+    }
+    match /duePayments/{id} {
+      allow read: if isAdmin() || isOwner(resource.data.storeId);
+      allow create: if isOwner(request.resource.data.storeId) && request.resource.data.status == 'pending'
+        && request.resource.data.amount > 0;
+      allow update: if isAdmin();
+    }
+    match /notifications/{id} {
+      function o() { return get(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data; }
+      allow read: if isOwner(resource.data.to);
+      allow create: if signedIn() && (request.auth.uid == o().customerId || request.auth.uid == o().storeId || isAdmin())
+        && (request.resource.data.to == o().customerId || request.resource.data.to == o().storeId);
+    }
+
+    match /returns/{orderId} {
+      function o() { return get(/databases/$(database)/documents/orders/$(orderId)).data; }
+      function after() { return getAfter(/databases/$(database)/documents/orders/$(orderId)).data.status; }
+      function cfg() { return get(/databases/$(database)/documents/settings/platform).data; }
+      function moved(from, to) { return resource.data.status == from && request.resource.data.status == to; }
+      function inTime() {
+        return request.resource.data.reason == 'not_arrived'
+          ? o().status == 'shipped' && request.time.toMillis() - o().shippedAt > 7 * 86400000
+          : o().status == 'received' && request.time.toMillis() - o().receivedAt
+              <= (request.resource.data.reason == 'changed_mind' ? o().returnDays : cfg().returnWindowDays) * 86400000;
+      }
+      allow read: if isAdmin() || (signedIn() && (resource == null
+                  || request.auth.uid in [resource.data.customerId, resource.data.storeId]));
+      allow create: if isOwner(o().customerId) && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.storeId == o().storeId && request.resource.data.status == 'negotiating'
+        && request.resource.data.reason in ['not_arrived', 'damaged', 'wrong_item', 'not_as_described', 'not_fitting', 'changed_mind']
+        && request.resource.data.description.size() >= 30
+        && (request.resource.data.reason == 'not_arrived' || request.resource.data.image != '')
+        && request.resource.data.openedAt <= request.time.toMillis() + 300000
+        && request.resource.data.openedAt >= request.time.toMillis() - 300000
+        && inTime() && after() == 'issue';
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && ((isOwner(resource.data.storeId) && (moved('negotiating', 'agreed') || moved('complaint', 'agreed')) && after() == 'returned')
+         || (isOwner(resource.data.customerId) && ((moved('negotiating', 'withdrawn') && after() == 'resolved')
+              || (moved('negotiating', 'complaint')
+                  && request.time.toMillis() >= resource.data.openedAt + cfg().negotiationDays * 86400000)))
+         || (isAdmin() && ((moved('complaint', 'approved') && after() == 'returned') || (moved('complaint', 'denied') && after() == 'resolved'))));
+    }
+
+    // محتوى يديره الأدمن
+    match /categories/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /conditions/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /vehicleMakes/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /vehicleModels/{id} { allow read: if true; allow write: if isAdmin(); }
+  }
+}
