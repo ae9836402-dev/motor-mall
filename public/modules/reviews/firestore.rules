@@ -1,0 +1,10 @@
+    match /reviews/{id} {
+      allow read: if true;
+      allow delete: if isAdmin();
+      allow create: if request.resource.data.orderId == id
+        && request.resource.data.keys().hasOnly(['orderId', 'partId', 'stars', 'text'])
+        && get(/databases/$(database)/documents/orders/$(id)).data.buyerId == request.auth.uid
+        && get(/databases/$(database)/documents/orders/$(id)).data.status == 'completed'
+        && get(/databases/$(database)/documents/orders/$(id)).data.partId == request.resource.data.partId
+        && request.resource.data.stars in [1, 2, 3, 4, 5] && request.resource.data.text.size() <= 500;
+    }

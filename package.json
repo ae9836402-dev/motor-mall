@@ -1,1 +1,2 @@
-{ "type": "module", "private": true, "scripts": { "build": "node scripts/env.mjs", "test": "node --test tests/*.test.mjs" } }
+{ "name": "autoparts", "private": true, "type": "module",
+  "scripts": { "test": "node --test tests/*.test.mjs", "rules": "node scripts/build-rules.mjs", "dev": "npx serve public" } }

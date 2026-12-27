@@ -1,2 +1,3 @@
 User-agent: *
 Allow: /
+Sitemap: https://motor-mall.pages.dev/sitemap.xml

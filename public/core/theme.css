@@ -1,0 +1,6 @@
+/* الألوان والخط (نفس المرجع). للتغيير عدّل هنا بس. */
+:root {
+  --ink: #131B2E; --ink-soft: #475569; --bg: #F1F5F9; --surface: #FFFFFF;
+  --line: #E2E8F0; --action: #4F46E5; --trust: #0F766E; --radius: 10px;
+  --font: 'IBM Plex Sans Arabic', 'IBM Plex Sans', sans-serif;
+}

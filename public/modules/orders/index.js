@@ -1,0 +1,12 @@
+import { words } from '../../core/i18n.js';
+import { mine, show, adminTab } from './views.js';
+import { checkout } from './checkout.js';
+
+export default {
+  id: 'orders',
+  requires: ['auth', 'cart'],
+  routes: { '/orders': mine, '/order': show },
+  nav: [{ path: '/orders', label: 'orders.title', order: 75 }],
+  slots: { 'cart:checkout': [{ render: checkout }], 'admin:tabs': [{ order: 5, label: 'orders.title', render: adminTab }] },
+  strings: words({ title: ['طلباتي', 'Orders'], intro: ['تابع طلباتك خطوة بخطوة.', 'Track your orders.'], incoming: ['طلبات على متجرك', 'Orders for your store'], none: ['مفيش طلبات.', 'No orders.'], login: ['ادخل عشان تكمل', 'Log in to continue'], own: ['شيل قطعك أنت من السلة.', 'Remove your own parts.'], governorate: ['المحافظة', 'Governorate'], city: ['المدينة', 'City'], address: ['العنوان', 'Address'], landmark: ['علامة مميزة', 'Landmark'], phone: ['الهاتف', 'Phone'], altPhone: ['هاتف بديل', 'Other phone'], time: ['وقت الاستلام المناسب', 'Preferred time'], newAddress: ['عنوان جديد', 'New address'], savedAddress: ['عنوان محفوظ', 'Saved address'], discount: ['الخصم:', 'Discount:'], total: ['الإجمالي:', 'Total:'], coupon: ['كود الخصم', 'Coupon code'], badCoupon: ['الكود غير صالح للقطع دي.', 'Coupon not valid for these parts.'], cod: ['الدفع عند الاستلام. الشحن يتفق عليه مع التاجر حسب سياسة متجره.', 'Cash on delivery. Shipping per store policy.'], confirm: ['أكد الطلب', 'Place order'], failedOrder: ['الطلب ما اتسجلش. السعر أو التوفر ممكن اتغير.', 'Order failed. Price or availability may have changed.'], errGov: ['اختار المحافظة.', 'Choose a governorate.'], errAddress: ['اكتب المدينة والعنوان بالتفصيل.', 'Enter city and full address.'], errPhone: ['رقم الهاتف غير صحيح.', 'Invalid phone.'], pending: ['في انتظار التاجر', 'Waiting for seller'], accepted: ['التاجر قبل الطلب', 'Accepted'], delivered: ['تم الشحن', 'Shipped'], completed: ['تم الاستلام', 'Received'], cancelled: ['ملغي', 'Cancelled'], do_accepted: ['قبول', 'Accept'], do_cancelled: ['إلغاء الطلب', 'Cancel'], do_delivered: ['تم الشحن', 'Mark shipped'], do_completed: ['استلمت الطلب', 'I received it'], carrier: ['شركة الشحن', 'Carrier'], tracking: ['رقم التتبع', 'Tracking number'], needTracking: ['اكتب الشركة ورقم التتبع.', 'Enter carrier and tracking.'], print: ['طباعة', 'Print'], chat: ['المحادثة', 'Chat'], message: ['اكتب رسالة', 'Message'], send: ['إرسال', 'Send'], noContact: ['ممنوع تبادل أرقام أو روابط تواصل.', 'Contact details are not allowed.'], me: ['أنا', 'Me'], other: ['الطرف الآخر', 'Them'] }),
+};

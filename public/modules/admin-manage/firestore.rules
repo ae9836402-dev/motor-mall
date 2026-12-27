@@ -1,0 +1,6 @@
+    match /{path=**}/messages/{m} { allow write: if isAdmin(); }
+    match /users/{uid} { allow read: if isAdmin(); }
+    match /stores/{id} { allow delete: if isAdmin(); }
+    match /parts/{id} { allow update: if isAdmin(); }
+    match /orders/{id} { allow create, delete: if isAdmin(); }
+    match /orderArchive/{id} { allow read, write: if isAdmin(); }

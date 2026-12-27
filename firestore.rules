@@ -1,0 +1,239 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function isAdmin() { return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function isSeller() { return request.auth != null && get(/databases/$(database)/documents/kyc/$(request.auth.uid)).data.status == 'approved'; }
+    function orderOf(id) { return get(/databases/$(database)/documents/orders/$(id)).data; }
+    function couponOf(code) { return get(/databases/$(database)/documents/coupons/$(code)).data; }
+    function struck(uid) { return exists(/databases/$(database)/documents/strikes/$(uid)) && get(/databases/$(database)/documents/strikes/$(uid)).data.count >= 3; }
+    match /admins/{uid} { allow read: if isOwner(uid); }
+    match /{path=**}/messages/{m} { allow write: if isAdmin(); }
+    match /users/{uid} { allow read: if isAdmin(); }
+    match /stores/{id} { allow delete: if isAdmin(); }
+    match /parts/{id} { allow update: if isAdmin(); }
+    match /orders/{id} { allow create, delete: if isAdmin(); }
+    match /orderArchive/{id} { allow read, write: if isAdmin(); }
+    match /visits/{day} { allow read: if isAdmin(); }
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'phone'])
+        && request.resource.data.name is string && request.resource.data.name.size() < 100
+        && request.resource.data.phone is string && request.resource.data.phone.size() < 20;
+    }
+    match /posts/{id} {
+      allow read: if resource.data.published == true || isAdmin();
+      allow write: if isAdmin();
+    }
+    match /settings/categories {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /categoryRequests/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if isSeller() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'text']) && request.resource.data.text.size() <= 1000;
+    }
+    match /coupons/{code} {
+      allow get: if true;
+      allow list: if request.auth != null && resource.data.ownerId == request.auth.uid;
+      allow create: if isSeller() && code.matches('[A-Z0-9]{3,20}') && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['ownerId', 'percent', 'active'])
+        && request.resource.data.percent is int && request.resource.data.percent >= 1 && request.resource.data.percent <= 90;
+      allow update: if isOwner(resource.data.ownerId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']);
+    }
+    match /disputes/{id} {
+      allow get: if isAdmin() || (request.auth != null && (resource == null || request.auth.uid in [resource.data.buyerId, resource.data.sellerId]));
+      allow list: if isAdmin();
+      allow create: if !struck(request.auth.uid) && request.resource.data.keys().hasOnly(['buyerId', 'sellerId', 'title', 'text', 'images', 'reply', 'verdict', 'createdAt'])
+        && request.resource.data.images is list && request.resource.data.images.size() <= 3
+        && orderOf(id).buyerId == request.auth.uid && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.sellerId == orderOf(id).sellerId && orderOf(id).status in ['delivered', 'completed']
+        && request.resource.data.reply == '' && request.resource.data.verdict == ''
+        && request.resource.data.createdAt == request.time && request.resource.data.text.size() <= 1000;
+      allow update: if (isOwner(resource.data.sellerId) && resource.data.reply == '' && resource.data.verdict == ''
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply']) && request.resource.data.reply.size() <= 1000
+          && request.time < resource.data.createdAt + duration.value(48, 'h'))
+        || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verdict'])
+          && request.resource.data.verdict in ['refund', 'refundLessShipping', 'paySeller']);
+    }
+    match /strikes/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+    match /dues/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+      // التاجر يزود فقط، بقيمة عمولة طلب يشحنه في نفس العملية.
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['balance', 'lastOrder'])
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.lastOrder)).data.sellerId == uid
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.lastOrder)).data.status == 'accepted'
+        && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrder)).data.status == 'delivered'
+        && request.resource.data.balance == (resource == null ? 0 : resource.data.balance)
+          + getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrder)).data.fee;
+    }
+    function cfg(key, fallback) {
+      return exists(/databases/$(database)/documents/settings/app)
+        ? get(/databases/$(database)/documents/settings/app).data.get(key, fallback) : fallback;
+    }
+    function balanceOf(uid) {
+      return exists(/databases/$(database)/documents/dues/$(uid)) ? get(/databases/$(database)/documents/dues/$(uid)).data.balance : 0;
+    }
+    function blocked(uid) {
+      return cfg('commissionOn', true) && cfg('duesLimitOn', true) && balanceOf(uid) - resource.data.get('fee', 0) >= cfg('duesLimit', 100) * 100;
+    }
+    function charged(orderId) {
+      return request.resource.data.fee == feeOf(resource.data.total, resource.data.sellerId)
+        && getAfter(/databases/$(database)/documents/dues/$(resource.data.sellerId)).data.lastOrder == orderId;
+    }
+    match /held/{uid} { allow read: if isOwner(uid) || isAdmin(); }
+    match /subscriptions/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+    function clampMin(f) { return cfg('commissionMin', 0) > 0 && f < math.round(cfg('commissionMin', 0) * 100) ? math.round(cfg('commissionMin', 0) * 100) : f; }
+    function clampMax(f) { return cfg('commissionMax', 0) > 0 && f > math.round(cfg('commissionMax', 0) * 100) ? math.round(cfg('commissionMax', 0) * 100) : f; }
+    function percentFor(total, seller) {
+      return exists(/databases/$(database)/documents/rates/$(seller)) ? get(/databases/$(database)/documents/rates/$(seller)).data.percent
+        : cfg('tier2From', 0) > 0 && total >= cfg('tier2From', 0) ? cfg('tier2Percent', 0)
+        : cfg('tier1From', 0) > 0 && total >= cfg('tier1From', 0) ? cfg('tier1Percent', 0) : cfg('commissionPercent', 5);
+    }
+    function feeOf(total, seller) { return clampMax(clampMin(math.round(total * percentFor(total, seller) + cfg('commissionFixed', 0) * 100))); }
+    match /rates/{uid} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+    match /settings/payMethods {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+    match /duesProofs/{id} {
+      allow read: if isAdmin() || isOwner(resource.data.uid);
+      allow create: if isSeller() && isOwner(request.resource.data.uid)
+        && request.resource.data.keys().hasOnly(['uid', 'method', 'amount', 'key', 'status', 'reason', 'createdAt'])
+        && request.resource.data.status == 'pending' && request.resource.data.reason == ''
+        && request.resource.data.method in ['fawry', 'vodafone', 'instapay']
+        && request.resource.data.amount > 0 && request.resource.data.createdAt == request.time
+        && request.resource.data.key.matches('proofs/' + request.auth.uid + '/[a-f0-9-]{36}');
+      allow update: if isAdmin() && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reason']);
+    }
+    match /appeals/{id} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isOwner(request.resource.data.uid)
+        && get(/databases/$(database)/documents/parts/$(id)).data.ownerId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'title', 'text']) && request.resource.data.text.size() <= 1000;
+    }
+    match /imageFlags/{id} { allow read, delete: if isAdmin(); }
+    match /notifications/{id} {
+      allow read: if isOwner(resource.data.to);
+      allow update: if isOwner(resource.data.to) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+    }
+    match /announcements/{id} { allow read: if request.auth != null; allow delete: if isAdmin(); }
+    match /pushSubs/{uid} {
+      allow write: if isOwner(uid) && request.resource.data.keys().hasOnly(['endpoint', 'active']) && request.resource.data.endpoint.size() < 1000;
+    }
+    match /orders/{id} {
+      allow read: if isAdmin() || isOwner(resource.data.buyerId) || isOwner(resource.data.sellerId);
+      // الإنشاء والإلغاء من السيرفر فقط.
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'carrier', 'tracking', 'fee', 'completedAt', 'shippedAt'])
+        && ((isOwner(resource.data.sellerId) && resource.data.status == 'pending' && request.resource.data.status == 'accepted')
+          || (isOwner(resource.data.sellerId) && resource.data.status == 'accepted' && request.resource.data.status == 'delivered'
+            && request.resource.data.carrier != '' && request.resource.data.tracking != '' && request.resource.data.shippedAt == request.time
+            && (!cfg('commissionOn', true) || cfg('subscriptionMode', false) || cfg('freeUntil', 0) > request.time.toMillis() || 'fee' in resource.data || charged(id)))
+          || (isOwner(resource.data.buyerId) && resource.data.status == 'delivered' && request.resource.data.status == 'completed'
+            && request.resource.data.completedAt == request.time));
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feeReversed']);
+
+      match /messages/{m} {
+        allow read: if isAdmin() || inOrder(id);
+        allow create: if inOrder(id) && request.resource.data.from == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() <= 500
+          && request.resource.data.at == request.time;
+      }
+    }
+    function inOrder(id) {
+      let o = get(/databases/$(database)/documents/orders/$(id)).data;
+      return isOwner(o.buyerId) || isOwner(o.sellerId);
+    }
+    match /addresses/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if isOwner(uid) && request.resource.data.keys().hasOnly(['list']) && request.resource.data.list.size() <= 5;
+    }
+    match /pages/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /parts/{id} {
+      allow read: if resource.data.active == true || isOwner(resource.data.ownerId) || isAdmin();
+      allow create, update: if isSeller()
+        && (resource == null || (resource.data.ownerId == request.auth.uid && resource.data.get('hidden', false) == false))
+        && !('hidden' in request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.storeId.matches(request.auth.uid + '_[1-5]')
+        && request.resource.data.price > 0
+        && request.resource.data.stock is int && request.resource.data.stock >= 0
+        && request.resource.data.title.size() <= 100 && request.resource.data.images.size() <= 4;
+      allow delete: if isOwner(resource.data.ownerId) || isAdmin();
+    }
+    match /returns/{id} {
+      allow get: if isAdmin() || (request.auth != null && (resource == null || request.auth.uid in [resource.data.buyerId, resource.data.sellerId]));
+      allow list: if isAdmin();
+      allow create: if cfg('returnsOn', true)
+        && request.resource.data.keys().hasOnly(['buyerId', 'sellerId', 'title', 'reason', 'status'])
+        && request.resource.data.status == 'requested' && request.resource.data.reason.size() <= 1000
+        && orderOf(id).buyerId == request.auth.uid && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.sellerId == orderOf(id).sellerId && orderOf(id).status == 'completed'
+        && request.time < orderOf(id).completedAt + duration.value(int(cfg('returnDays', 14)), 'd');
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && ((isOwner(resource.data.sellerId) && resource.data.status == 'requested' && request.resource.data.status in ['approved', 'rejected'])
+          || (isAdmin() && resource.data.status == 'approved' && request.resource.data.status == 'refunded'));
+    }
+    match /reviews/{id} {
+      allow read: if true;
+      allow delete: if isAdmin();
+      allow create: if request.resource.data.orderId == id
+        && request.resource.data.keys().hasOnly(['orderId', 'partId', 'stars', 'text'])
+        && get(/databases/$(database)/documents/orders/$(id)).data.buyerId == request.auth.uid
+        && get(/databases/$(database)/documents/orders/$(id)).data.status == 'completed'
+        && get(/databases/$(database)/documents/orders/$(id)).data.partId == request.resource.data.partId
+        && request.resource.data.stars in [1, 2, 3, 4, 5] && request.resource.data.text.size() <= 500;
+    }
+    match /accessLog/{id} { allow read: if isAdmin(); }
+    match /errorLog/{id} { allow read, delete: if isAdmin(); }
+    match /nidOwners/{uid} { allow read: if isOwner(uid); }
+    match /kyc/{uid} {
+      allow read: if isAdmin() || isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && (resource == null || resource.data.status == 'rejected')
+        && request.resource.data.keys().hasOnly(['fullName', 'status', 'reason', 'nid'])
+        && request.resource.data.nid == get(/databases/$(database)/documents/nidOwners/$(uid)).data.cipher
+        && request.resource.data.nid is string && request.resource.data.nid.size() < 200
+        && request.resource.data.status == 'pending' && request.resource.data.reason == ''
+        && request.resource.data.fullName is string && request.resource.data.fullName.size() < 100;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reason'])
+        && request.resource.data.status in ['approved', 'rejected'];
+    }
+    match /settings/app {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /stores/{id} {
+      allow read: if true;
+      allow create, update: if isSeller() && id.matches(request.auth.uid + '_[1-5]')
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['ownerId', 'name', 'about', 'policy', 'logo', 'cover', 'theme'])
+        && request.resource.data.name.size() <= 60 && request.resource.data.about.size() <= 500
+        && request.resource.data.policy.size() <= 1000;
+    }
+    match /tickets/{id} {
+      allow read: if isAdmin() || isOwner(resource.data.uid);
+      allow create: if isOwner(request.resource.data.uid) && request.resource.data.keys().hasOnly(['uid', 'text', 'reply'])
+        && request.resource.data.reply == '' && request.resource.data.text.size() <= 1000;
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply']);
+    }
+  }
+}

@@ -1,0 +1,3 @@
+    match /accessLog/{id} { allow read: if isAdmin(); }
+    match /errorLog/{id} { allow read, delete: if isAdmin(); }
+    match /nidOwners/{uid} { allow read: if isOwner(uid); }

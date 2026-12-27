@@ -1,0 +1,8 @@
+    match /stores/{id} {
+      allow read: if true;
+      allow create, update: if isSeller() && id.matches(request.auth.uid + '_[1-5]')
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['ownerId', 'name', 'about', 'policy', 'logo', 'cover', 'theme'])
+        && request.resource.data.name.size() <= 60 && request.resource.data.about.size() <= 500
+        && request.resource.data.policy.size() <= 1000;
+    }

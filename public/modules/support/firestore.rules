@@ -1,0 +1,6 @@
+    match /tickets/{id} {
+      allow read: if isAdmin() || isOwner(resource.data.uid);
+      allow create: if isOwner(request.resource.data.uid) && request.resource.data.keys().hasOnly(['uid', 'text', 'reply'])
+        && request.resource.data.reply == '' && request.resource.data.text.size() <= 1000;
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply']);
+    }

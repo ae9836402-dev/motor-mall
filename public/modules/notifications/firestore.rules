@@ -1,0 +1,8 @@
+    match /notifications/{id} {
+      allow read: if isOwner(resource.data.to);
+      allow update: if isOwner(resource.data.to) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+    }
+    match /announcements/{id} { allow read: if request.auth != null; allow delete: if isAdmin(); }
+    match /pushSubs/{uid} {
+      allow write: if isOwner(uid) && request.resource.data.keys().hasOnly(['endpoint', 'active']) && request.resource.data.endpoint.size() < 1000;
+    }

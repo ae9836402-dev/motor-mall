@@ -1,0 +1,13 @@
+    match /returns/{id} {
+      allow get: if isAdmin() || (request.auth != null && (resource == null || request.auth.uid in [resource.data.buyerId, resource.data.sellerId]));
+      allow list: if isAdmin();
+      allow create: if cfg('returnsOn', true)
+        && request.resource.data.keys().hasOnly(['buyerId', 'sellerId', 'title', 'reason', 'status'])
+        && request.resource.data.status == 'requested' && request.resource.data.reason.size() <= 1000
+        && orderOf(id).buyerId == request.auth.uid && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.sellerId == orderOf(id).sellerId && orderOf(id).status == 'completed'
+        && request.time < orderOf(id).completedAt + duration.value(int(cfg('returnDays', 14)), 'd');
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && ((isOwner(resource.data.sellerId) && resource.data.status == 'requested' && request.resource.data.status in ['approved', 'rejected'])
+          || (isAdmin() && resource.data.status == 'approved' && request.resource.data.status == 'refunded'));
+    }

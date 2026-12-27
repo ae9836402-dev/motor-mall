@@ -1,0 +1,8 @@
+    match /coupons/{code} {
+      allow get: if true;
+      allow list: if request.auth != null && resource.data.ownerId == request.auth.uid;
+      allow create: if isSeller() && code.matches('[A-Z0-9]{3,20}') && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['ownerId', 'percent', 'active'])
+        && request.resource.data.percent is int && request.resource.data.percent >= 1 && request.resource.data.percent <= 90;
+      allow update: if isOwner(resource.data.ownerId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']);
+    }

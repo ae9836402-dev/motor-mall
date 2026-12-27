@@ -1,0 +1,7 @@
+    match /appeals/{id} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isOwner(request.resource.data.uid)
+        && get(/databases/$(database)/documents/parts/$(id)).data.ownerId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'title', 'text']) && request.resource.data.text.size() <= 1000;
+    }
+    match /imageFlags/{id} { allow read, delete: if isAdmin(); }

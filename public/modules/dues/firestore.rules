@@ -1,0 +1,43 @@
+    match /dues/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+      // التاجر يزود فقط، بقيمة عمولة طلب يشحنه في نفس العملية.
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['balance', 'lastOrder'])
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.lastOrder)).data.sellerId == uid
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.lastOrder)).data.status == 'accepted'
+        && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrder)).data.status == 'delivered'
+        && request.resource.data.balance == (resource == null ? 0 : resource.data.balance)
+          + getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrder)).data.fee;
+    }
+    function cfg(key, fallback) {
+      return exists(/databases/$(database)/documents/settings/app)
+        ? get(/databases/$(database)/documents/settings/app).data.get(key, fallback) : fallback;
+    }
+    function balanceOf(uid) {
+      return exists(/databases/$(database)/documents/dues/$(uid)) ? get(/databases/$(database)/documents/dues/$(uid)).data.balance : 0;
+    }
+    function blocked(uid) {
+      return cfg('commissionOn', true) && cfg('duesLimitOn', true) && balanceOf(uid) - resource.data.get('fee', 0) >= cfg('duesLimit', 100) * 100;
+    }
+    function charged(orderId) {
+      return request.resource.data.fee == feeOf(resource.data.total, resource.data.sellerId)
+        && getAfter(/databases/$(database)/documents/dues/$(resource.data.sellerId)).data.lastOrder == orderId;
+    }
+    match /held/{uid} { allow read: if isOwner(uid) || isAdmin(); }
+    match /subscriptions/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+    function clampMin(f) { return cfg('commissionMin', 0) > 0 && f < math.round(cfg('commissionMin', 0) * 100) ? math.round(cfg('commissionMin', 0) * 100) : f; }
+    function clampMax(f) { return cfg('commissionMax', 0) > 0 && f > math.round(cfg('commissionMax', 0) * 100) ? math.round(cfg('commissionMax', 0) * 100) : f; }
+    function percentFor(total, seller) {
+      return exists(/databases/$(database)/documents/rates/$(seller)) ? get(/databases/$(database)/documents/rates/$(seller)).data.percent
+        : cfg('tier2From', 0) > 0 && total >= cfg('tier2From', 0) ? cfg('tier2Percent', 0)
+        : cfg('tier1From', 0) > 0 && total >= cfg('tier1From', 0) ? cfg('tier1Percent', 0) : cfg('commissionPercent', 5);
+    }
+    function feeOf(total, seller) { return clampMax(clampMin(math.round(total * percentFor(total, seller) + cfg('commissionFixed', 0) * 100))); }
+    match /rates/{uid} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }

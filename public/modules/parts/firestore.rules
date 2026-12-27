@@ -1,0 +1,12 @@
+    match /parts/{id} {
+      allow read: if resource.data.active == true || isOwner(resource.data.ownerId) || isAdmin();
+      allow create, update: if isSeller()
+        && (resource == null || (resource.data.ownerId == request.auth.uid && resource.data.get('hidden', false) == false))
+        && !('hidden' in request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.storeId.matches(request.auth.uid + '_[1-5]')
+        && request.resource.data.price > 0
+        && request.resource.data.stock is int && request.resource.data.stock >= 0
+        && request.resource.data.title.size() <= 100 && request.resource.data.images.size() <= 4;
+      allow delete: if isOwner(resource.data.ownerId) || isAdmin();
+    }

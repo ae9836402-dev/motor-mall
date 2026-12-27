@@ -1,0 +1,5 @@
+    match /categoryRequests/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if isSeller() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'text']) && request.resource.data.text.size() <= 1000;
+    }

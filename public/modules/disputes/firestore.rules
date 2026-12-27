@@ -1,0 +1,19 @@
+    match /disputes/{id} {
+      allow get: if isAdmin() || (request.auth != null && (resource == null || request.auth.uid in [resource.data.buyerId, resource.data.sellerId]));
+      allow list: if isAdmin();
+      allow create: if !struck(request.auth.uid) && request.resource.data.keys().hasOnly(['buyerId', 'sellerId', 'title', 'text', 'images', 'reply', 'verdict', 'createdAt'])
+        && request.resource.data.images is list && request.resource.data.images.size() <= 3
+        && orderOf(id).buyerId == request.auth.uid && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.sellerId == orderOf(id).sellerId && orderOf(id).status in ['delivered', 'completed']
+        && request.resource.data.reply == '' && request.resource.data.verdict == ''
+        && request.resource.data.createdAt == request.time && request.resource.data.text.size() <= 1000;
+      allow update: if (isOwner(resource.data.sellerId) && resource.data.reply == '' && resource.data.verdict == ''
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply']) && request.resource.data.reply.size() <= 1000
+          && request.time < resource.data.createdAt + duration.value(48, 'h'))
+        || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verdict'])
+          && request.resource.data.verdict in ['refund', 'refundLessShipping', 'paySeller']);
+    }
+    match /strikes/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
