@@ -1,0 +1,4 @@
+    match /settings/cars {
+      allow read: if true;
+      allow write: if isAdmin();
+    }

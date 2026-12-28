@@ -3,12 +3,13 @@ import { userId } from './kyc-image.js';
 import { feeOf, isFree } from '../../public/modules/dues/logic.js';
 import { notify } from '../_shared/notify.js';
 import { isHeld } from '../_shared/holding.js';
+import { credit, rid } from '../_shared/money.js';
 import { connect } from '../_shared/db.js';
 import { price } from '../../public/modules/orders/price.js';
 import { checkShipping } from '../../public/modules/orders/logic.js';
 
 const fail = (error, status = 400) => Response.json({ error }, { status });
-const SHIP = ['governorate', 'city', 'address', 'landmark', 'phone', 'altPhone', 'time'];
+const SHIP = ['name', 'governorate', 'city', 'address', 'landmark', 'phone', 'altPhone', 'time', 'car', 'chassis', 'notes'];
 
 async function create(db, uid, body, env) {
   const shipping = Object.fromEntries(SHIP.map((k) => [k, String(body.shipping?.[k] ?? '').slice(0, 200)]));
@@ -17,6 +18,10 @@ async function create(db, uid, body, env) {
   if (new Set(lines.map((l) => l.id)).size !== lines.length) return fail('input');
   const settings = (await db.get('settings/app')) ?? {};
   if (settings.maintenanceOn) return fail('maintenance', 503);
+  const pay = (await db.get('settings/escrow')) ?? {};
+  const online = body.payment === 'online';
+  if (online ? !pay.online : pay.cod === false) return fail('payment', 403);
+  const ids = [];
   const onOrder = !settings.subscriptionMode && (settings.commissionOn ?? true) && (settings.commissionOnOrder ?? true);
   const code = String(body.coupon ?? '').trim().toUpperCase();
   const coupon = /^[A-Z0-9]{3,20}$/.test(code) ? await db.get(`coupons/${code}`) : null;
@@ -38,17 +43,20 @@ async function create(db, uid, body, env) {
       }
       blocked.set(seller, isHeld(settings, await db.get(`dues/${seller}`), subscription));
     }
-    const hold = blocked.get(seller);
+    const hold = !online && blocked.get(seller);
     if (hold) held.set(seller, (held.get(seller) ?? 0) + 1);
     const amounts = price(part, qty, coupon && { ...coupon, code });
-    const fee = onOrder ? (isFree(settings) ? 0 : feeOf(amounts.total, settings, (await db.get(`rates/${seller}`))?.percent)) : null;
+    const rate = (await db.get(`rates/${seller}`))?.percent;
+    const commission = online && !settings.subscriptionMode && (settings.commissionOn ?? true) && !isFree(settings) ? Math.min(feeOf(amounts.total, settings, rate), Math.round(amounts.total * 100)) : 0;
+    const fee = online ? 0 : onOrder ? (isFree(settings) ? 0 : feeOf(amounts.total, settings, rate)) : null;
     if (fee !== null) fees.set(part.ownerId, (fees.get(part.ownerId) ?? 0) + fee);
     writes.push(db.write(`parts/${id}`, { stock: part.stock - qty }, { guard: part.updateTime }));
-    const orderId = crypto.randomUUID().replaceAll('-', '');
-    events.push([seller, hold ? 'held' : 'pending', orderId]);
+    const orderId = rid();
+    ids.push(orderId);
+    if (!online) events.push([seller, hold ? 'held' : 'pending', orderId]);
     writes.push(db.write(`orders/${orderId}`, {
-      buyerId: uid, sellerId: hold ? '' : seller, heldSellerId: hold ? seller : '', storeId: part.storeId, partId: id, title: part.title, price: part.price, qty, ...amounts,
-      shipping, payment: 'cod', status: 'pending', carrier: '', tracking: '', ...(fee === null ? {} : { fee }),
+      buyerId: uid, sellerId: hold ? '' : seller, heldSellerId: hold ? seller : '', storeId: part.storeId, partId: id, title: part.title, storeId: part.storeId ?? '', returnDays: part.returnDays ?? settings.returnDays ?? 14, price: part.price, qty, ...amounts, shippingFee: Math.max(0, Number(part.shippingFee) || 0),
+      shipping, payment: online ? 'online' : 'cod', ...(online ? { commission, paid: false } : {}), status: online ? 'awaiting_payment' : 'pending', carrier: '', tracking: '', ...(fee === null ? {} : { fee }),
     }, { create: true, stamp: 'createdAt' }));
   }
   for (const [seller, fee] of fees) {
@@ -61,18 +69,22 @@ async function create(db, uid, body, env) {
   }
   await db.commit(writes);
   for (const event of events) await notify(db, env, ...event);
-  return Response.json({ ok: true }, { status: 201 });
+  return Response.json({ ok: true, orderIds: ids }, { status: 201 });
 }
 
-async function cancel(db, uid, id) {
+export async function cancel(db, uid, id) {
   if (!/^[A-Za-z0-9]{1,128}$/.test(id ?? '')) return fail('input');
   const order = await db.get(`orders/${id}`);
   if (!order || (order.buyerId !== uid && order.sellerId !== uid)) return fail('forbidden', 403);
   const seller = order.sellerId || order.heldSellerId;
-  if (order.status !== 'pending') return fail('state', 409);
+  if (!['pending', 'awaiting_payment'].includes(order.status)) return fail('state', 409);
   const writes = [db.write(`orders/${id}`, { status: 'cancelled' }, { guard: order.updateTime })];
   const part = await db.get(`parts/${order.partId}`);
   if (part) writes.push(db.write(`parts/${order.partId}`, { stock: part.stock + order.qty }, { guard: part.updateTime }));
+  // طلب مدفوع أونلاين: المبلغ يرجع لمحفظة العميل.
+  const escrow = order.payment === 'online' ? await db.get(`escrow/${id}`) : null;
+  if (escrow && escrow.status !== 'held') return fail('state', 409);
+  if (escrow) writes.push(db.write(`escrow/${id}`, { status: 'refunded' }, { guard: escrow.updateTime }), await credit(db, escrow.buyerId, escrow.amount));
   // الطلب الملغي لا عمولة عليه.
   const dues = order.fee ? await db.get(`dues/${seller}`) : null;
   if (dues) writes.push(db.write(`dues/${seller}`, { balance: dues.balance - order.fee }, { guard: dues.updateTime }));

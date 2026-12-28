@@ -1,7 +1,7 @@
 import { el, field, card } from '../../core/dom.js';
 import { upload } from './api.js';
 
-export const methods = ['fawry', 'vodafone', 'instapay'];
+export const methods = ['fawry', 'vodafone', 'instapay', 'bank'];
 
 export async function seller({ t }, fb, uid) {
   const { doc, getDoc, collection, query, where, getDocs, addDoc, serverTimestamp } = fb.store;

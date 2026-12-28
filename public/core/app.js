@@ -23,7 +23,7 @@ const outlet = el('main', { id: 'main', tabIndex: -1 });
 
 document.body.replaceChildren(
   el('a', { href: '#main', className: 'skip', textContent: t('skip'), onclick: (e) => { e.preventDefault(); outlet.focus(); } }),
-  el('header', { className: 'bar' }, el('a', { href: '#/', className: 'brand', textContent: site.name[lang] }), el('nav', {}, ...links), langButton),
+  el('header', { className: 'bar' }, el('a', { href: '#/', className: 'brand' }, el('img', { src: '/logo.png', alt: '', width: 36, height: 36 }), site.name[lang]), el('nav', {}, ...links), el('a', { href: '#/parts', className: 'btn', textContent: lang === 'ar' ? 'دوّر على قطعة' : 'Find a part' }), langButton),
   outlet,
   el('footer', {}, el('nav', { className: 'filters' }, ...(slots.footer ?? []).map((l) => el('a', { href: `#${l.path}`, textContent: t(l.label) }))), el('p', { textContent: site.tagline[lang] })),
 );
@@ -35,6 +35,7 @@ startRouter({
   failed: () => message('failed', 'failedHint'),
   onChange: (path) => {
     links.forEach((a) => a.toggleAttribute('aria-current', a.hash === (path === '/' ? '#/' : `#${path}`)));
+    document.body.dataset.route = path;
     scrollTo(0, 0);
   },
 });

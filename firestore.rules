@@ -26,6 +26,10 @@ service cloud.firestore {
       allow read: if resource.data.published == true || isAdmin();
       allow write: if isAdmin();
     }
+    match /settings/cars {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
     match /settings/categories {
       allow read: if true;
       allow write: if isAdmin();
@@ -34,6 +38,26 @@ service cloud.firestore {
       allow read, delete: if isAdmin();
       allow create: if isSeller() && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'text']) && request.resource.data.text.size() <= 1000;
+    }
+    match /complaints/{id} {
+      allow get: if isAdmin() || (request.auth != null && (resource == null || request.auth.uid in [resource.data.uid, resource.data.againstId]));
+      allow list: if isAdmin() || (request.auth != null && request.auth.uid in [resource.data.uid, resource.data.againstId]);
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'againstId', 'orderId', 'type', 'text', 'images', 'status', 'createdAt'])
+        && request.resource.data.status == 'open' && request.resource.data.createdAt == request.time
+        && request.resource.data.text.size() <= 2000 && request.resource.data.images.size() <= 3
+        && ((request.resource.data.orderId == '' && request.resource.data.againstId == '')
+          || (id == request.resource.data.orderId + '_' + request.auth.uid
+            && ((orderOf(request.resource.data.orderId).buyerId == request.auth.uid && request.resource.data.againstId == orderOf(request.resource.data.orderId).sellerId)
+              || (orderOf(request.resource.data.orderId).sellerId == request.auth.uid && request.resource.data.againstId == orderOf(request.resource.data.orderId).buyerId))));
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && (isAdmin() || (isOwner(resource.data.uid) && request.resource.data.status == 'closed'));
+      match /messages/{m} {
+        allow read: if isAdmin() || (request.auth != null && request.auth.uid in [get(/databases/$(database)/documents/complaints/$(id)).data.uid, get(/databases/$(database)/documents/complaints/$(id)).data.againstId]);
+        allow create: if request.resource.data.uid == request.auth.uid && request.resource.data.text.size() <= 2000
+          && get(/databases/$(database)/documents/complaints/$(id)).data.status != 'closed'
+          && (isAdmin() || request.auth.uid in [get(/databases/$(database)/documents/complaints/$(id)).data.uid, get(/databases/$(database)/documents/complaints/$(id)).data.againstId]);
+      }
     }
     match /coupons/{code} {
       allow get: if true;
@@ -114,11 +138,23 @@ service cloud.firestore {
       allow create: if isSeller() && isOwner(request.resource.data.uid)
         && request.resource.data.keys().hasOnly(['uid', 'method', 'amount', 'key', 'status', 'reason', 'createdAt'])
         && request.resource.data.status == 'pending' && request.resource.data.reason == ''
-        && request.resource.data.method in ['fawry', 'vodafone', 'instapay']
+        && request.resource.data.method in ['fawry', 'vodafone', 'instapay', 'bank']
         && request.resource.data.amount > 0 && request.resource.data.createdAt == request.time
         && request.resource.data.key.matches('proofs/' + request.auth.uid + '/[a-f0-9-]{36}');
       allow update: if isAdmin() && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reason']);
+    }
+    match /settings/escrow {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    // الفلوس بتتكتب من السيرفر فقط.
+    match /escrow/{id} { allow read: if isAdmin() || (request.auth != null && request.auth.uid in [resource.data.buyerId, resource.data.sellerId]); }
+    match /wallets/{uid} { allow read: if isOwner(uid) || isAdmin(); }
+    match /withdrawals/{id} { allow read: if isAdmin() || isOwner(resource.data.uid); }
+    match /settings/limits {
+      allow read: if true;
+      allow write: if isAdmin();
     }
     match /appeals/{id} {
       allow read, delete: if isAdmin();
@@ -143,8 +179,10 @@ service cloud.firestore {
           || (isOwner(resource.data.sellerId) && resource.data.status == 'accepted' && request.resource.data.status == 'delivered'
             && request.resource.data.carrier != '' && request.resource.data.tracking != '' && request.resource.data.shippedAt == request.time
             && (!cfg('commissionOn', true) || cfg('subscriptionMode', false) || cfg('freeUntil', 0) > request.time.toMillis() || 'fee' in resource.data || charged(id)))
-          || (isOwner(resource.data.buyerId) && resource.data.status == 'delivered' && request.resource.data.status == 'completed'
+          || (isOwner(resource.data.buyerId) && resource.data.get('payment', 'cod') != 'online' && resource.data.status == 'delivered' && request.resource.data.status == 'completed'
             && request.resource.data.completedAt == request.time));
+      allow update: if isOwner(resource.data.sellerId) && resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stage']) && request.resource.data.stage == 'preparing';
       allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feeReversed']);
 
       match /messages/{m} {
@@ -173,23 +211,49 @@ service cloud.firestore {
         && !('hidden' in request.resource.data)
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.storeId.matches(request.auth.uid + '_[1-5]')
+        && request.resource.data.condition in ['new', 'aftermarket', 'used', 'refurbished']
+        && request.resource.data.fits is list && request.resource.data.fits.size() >= 1 && request.resource.data.fits.size() <= 10
+        && request.resource.data.returnDays is int && request.resource.data.returnDays >= 0 && request.resource.data.returnDays <= 365
+        && request.resource.data.shippingFee is number && request.resource.data.shippingFee >= 0
         && request.resource.data.price > 0
         && request.resource.data.stock is int && request.resource.data.stock >= 0
         && request.resource.data.title.size() <= 100 && request.resource.data.images.size() <= 4;
       allow delete: if isOwner(resource.data.ownerId) || isAdmin();
     }
+    match /partRequests/{id} {
+      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || isSeller() || isAdmin());
+      allow create: if request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'title', 'make', 'model', 'year', 'note', 'status', 'createdAt', 'budget', 'neededBy', 'image'])
+        && (request.resource.data.image == '' || request.resource.data.image.matches('requests/' + request.auth.uid + '/.*'))
+        && request.resource.data.title is string && request.resource.data.title.size() <= 100 && request.resource.data.note.size() <= 500
+        && request.resource.data.status == 'open' && request.resource.data.createdAt == request.time;
+      allow update: if isOwner(resource.data.uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'closed';
+      allow delete: if isAdmin() || isOwner(resource.data.uid);
+    }
+    match /partOffers/{id} {
+      allow read: if request.auth != null && (request.auth.uid in [resource.data.buyerId, resource.data.sellerId] || isAdmin());
+      allow create, update: if isSeller() && request.resource.data.sellerId == request.auth.uid
+        && id == request.resource.data.requestId + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['requestId', 'buyerId', 'sellerId', 'partId', 'title', 'price'])
+        && get(/databases/$(database)/documents/partRequests/$(request.resource.data.requestId)).data.status == 'open'
+        && get(/databases/$(database)/documents/partRequests/$(request.resource.data.requestId)).data.uid == request.resource.data.buyerId
+        && get(/databases/$(database)/documents/parts/$(request.resource.data.partId)).data.ownerId == request.auth.uid;
+    }
     match /returns/{id} {
       allow get: if isAdmin() || (request.auth != null && (resource == null || request.auth.uid in [resource.data.buyerId, resource.data.sellerId]));
-      allow list: if isAdmin();
+      allow list: if isAdmin() || (request.auth != null && resource.data.sellerId == request.auth.uid);
       allow create: if cfg('returnsOn', true)
-        && request.resource.data.keys().hasOnly(['buyerId', 'sellerId', 'title', 'reason', 'status'])
+        && request.resource.data.keys().hasOnly(['buyerId', 'sellerId', 'title', 'type', 'reason', 'images', 'status'])
+        && request.resource.data.type in ['damaged', 'different', 'mismatch', 'unfit', 'dislike']
+        && request.resource.data.images is list && request.resource.data.images.size() >= 1 && request.resource.data.images.size() <= 3
         && request.resource.data.status == 'requested' && request.resource.data.reason.size() <= 1000
         && orderOf(id).buyerId == request.auth.uid && request.resource.data.buyerId == request.auth.uid
         && request.resource.data.sellerId == orderOf(id).sellerId && orderOf(id).status == 'completed'
-        && request.time < orderOf(id).completedAt + duration.value(int(cfg('returnDays', 14)), 'd');
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.time < orderOf(id).completedAt + duration.value(int(orderOf(id).get('returnDays', cfg('returnDays', 14))), 'd');
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'sellerNote'])
         && ((isOwner(resource.data.sellerId) && resource.data.status == 'requested' && request.resource.data.status in ['approved', 'rejected'])
-          || (isAdmin() && resource.data.status == 'approved' && request.resource.data.status == 'refunded'));
+          || (isAdmin() && resource.data.status == 'approved' && request.resource.data.status == 'refunded' && orderOf(id).get('payment', 'cod') != 'online'));
     }
     match /reviews/{id} {
       allow read: if true;

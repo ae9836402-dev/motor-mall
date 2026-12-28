@@ -89,7 +89,7 @@ export default {
   slots: {
     'order:shipping': [{ apply }],
     'refund:apply': [{ reverse }],
-    'store:manage': [{ order: 1, render: status }],
+    'store:manage': [{ order: 60, label: 'dues.title', render: status }],
     'orders:notice': [{ render: notice }],
     'admin:tabs': [{ order: 15, label: 'dues.title', render: adminTab }, { order: 17, label: 'dues.rates', render: rates }, { order: 16, label: 'dues.subs', render: subscriptions }],
   },

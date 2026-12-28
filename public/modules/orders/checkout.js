@@ -1,7 +1,7 @@
 import { el, field, card } from '../../core/dom.js';
 import { getFirebase } from '../../core/firebase.js';
 import { currentUser } from '../../core/session.js';
-import { governorates, checkShipping } from './logic.js';
+import { governorates, governoratesEn, checkShipping } from './logic.js';
 import { price } from './price.js';
 import * as data from './data.js';
 
@@ -13,13 +13,17 @@ export async function checkout(ctx, lines, clear) {
   if (!user) return el('a', { className: 'btn', href: '#/login', textContent: t('orders.login') });
   if (lines.some((l) => l.part.ownerId === user.uid)) return card(t('orders.own'));
   const inputs = {
-    governorate: el('select', {}, ...governorates.map((g) => el('option', { value: g, textContent: g }))),
+    name: el('input', { required: true, maxLength: 60 }),
+    governorate: el('select', {}, ...governorates.map((g, i) => el('option', { value: g, textContent: ctx.lang === 'en' ? governoratesEn[i] : g }))),
     city: el('input', { required: true, maxLength: 60 }),
     address: el('input', { required: true, maxLength: 200 }),
     landmark: el('input', { maxLength: 100 }),
     phone: el('input', { type: 'tel', required: true }),
     altPhone: el('input', { type: 'tel' }),
     time: el('input', { maxLength: 100 }),
+    car: el('input', { maxLength: 100 }),
+    chassis: el('input', { maxLength: 30 }),
+    notes: el('input', { maxLength: 200 }),
   };
   const code = coupons && el('input', { maxLength: 20 });
   const book = fb.store.doc(fb.db, 'addresses', user.uid);
@@ -35,11 +39,14 @@ export async function checkout(ctx, lines, clear) {
       total += p.total;
       discount += p.discount ?? 0;
     }
-    summary.textContent = `${t('orders.discount')} ${discount} · ${t('orders.total')} ${total}`;
+    summary.textContent = `${t('orders.discount')} ${discount} · ${t('orders.shippingFee')} ${fees} · ${t('orders.total')} ${total + fees}`;
   };
+  const agree = el('input', { type: 'checkbox', required: true });
+  const fees = lines.reduce((s, l) => s + (Number(l.part.shippingFee) || 0), 0);
+  const methods = await ctx.slot('checkout:payment')[0]?.render(ctx, fb);
   const note = el('p', { role: 'status' });
   const button = el('button', { type: 'submit', className: 'btn', textContent: t('orders.confirm') });
-  const form = el('form', { className: 'card stack' }, pick && field(t('orders.savedAddress'), pick), ...Object.entries(inputs).map(([k, i]) => field(t(`orders.${k}`), i)), code && field(t('orders.coupon'), code), summary, el('p', { textContent: t('orders.cod') }), button, note);
+  const form = el('form', { className: 'card stack' }, pick && field(t('orders.savedAddress'), pick), ...Object.entries(inputs).map(([k, i]) => field(t(`orders.${k}`), i)), code && field(t('orders.coupon'), code), summary, methods?.node ?? el('p', { textContent: t('orders.cod') }), el('label', {}, agree, ` ${t('orders.agree')}`), button, note);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const shipping = Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value.trim()]));
@@ -52,9 +59,11 @@ export async function checkout(ctx, lines, clear) {
         coupon = await coupons.find(fb, code.value);
         if (!coupon || !lines.some((l) => l.part.ownerId === coupon.ownerId)) { note.textContent = t('orders.badCoupon'); button.disabled = false; return; }
       }
-      await data.create(fb, lines, shipping, coupon); clear();
+      const payment = methods?.value() ?? 'cod';
+      const made = await data.create(fb, lines, shipping, coupon, payment); clear();
       const list = [shipping, ...saved.filter((a) => a.address !== shipping.address)].slice(0, 5);
-      await fb.store.setDoc(book, { list }).catch((error) => console.error(error)); location.hash = '/orders'; }
+      await fb.store.setDoc(book, { list }).catch((error) => console.error(error)); if (payment === 'online') await methods.start(made.orderIds).catch((error) => console.error(error));
+      location.hash = '/orders'; }
     catch (error) { console.error(error); note.textContent = t('orders.failedOrder'); button.disabled = false; }
   });
   if (code) code.onchange = () => preview().catch((error) => console.error(error));

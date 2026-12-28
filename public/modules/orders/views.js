@@ -42,11 +42,16 @@ export async function show(ctx) {
   } }));
   const more = await Promise.all(ctx.slot('order:sections').map((x) => safely(() => x.render(ctx, fb, id, order, role), null)));
   return page(`${order.title} × ${order.qty}`, `${t(`orders.${order.status}`)} · ${order.total}`,
-    order.status === 'cancelled' ? null : el('ol', { className: 'timeline' }, ...['pending', 'accepted', 'delivered', 'completed'].map((step, i, all) =>
-      el('li', { className: i <= all.indexOf(order.status) ? 'done' : '', textContent: t(`orders.${step}`) }))),
-    card(`${s.governorate}، ${s.city}، ${s.address} ${s.landmark} · ${s.phone} ${s.altPhone} ${s.time}`),
+    order.status === 'cancelled' ? null : el('ol', { className: 'timeline' }, ...['pending', 'accepted', 'preparing', 'delivered', 'completed'].map((step, i, all) =>
+      el('li', { className: i <= all.indexOf(order.status === 'accepted' && order.stage === 'preparing' ? 'preparing' : order.status) ? 'done' : '', textContent: t(`orders.${step}`) }))),
+    card(`${s.name ?? ''} · ${s.governorate}، ${s.city}، ${s.address} ${s.landmark} · ${s.phone} ${s.altPhone} ${s.time}`),
+    card(`${t('orders.shippingFee')} ${order.shippingFee ?? 0} · ${s.car ?? ''} ${s.chassis ?? ''} ${s.notes ?? ''}`),
     order.tracking ? card(`${order.carrier} · ${order.tracking}`) : null,
     role === 'seller' && order.status === 'accepted' ? el('div', { className: 'filters' }, carrier, tracking) : null,
+    role === 'seller' && order.status === 'accepted' && order.stage !== 'preparing' ? el('button', { type: 'button', textContent: t('orders.do_preparing'), onclick: async () => {
+      try { await fb.store.updateDoc(fb.store.doc(fb.db, 'orders', id), { stage: 'preparing' }); dispatchEvent(new HashChangeEvent('hashchange')); }
+      catch (error) { console.error(error); note.textContent = t('failed'); }
+    } }) : null,
     el('div', { className: 'filters' }, ...actions, el('button', { type: 'button', textContent: t('orders.print'), onclick: () => print() })), note,
     role ? chat(t, fb, id, user.uid, () => ctx.slot('order:message').forEach((h) => safely(() => h.run(fb, id), null))) : null, ...more.filter(Boolean));
 }

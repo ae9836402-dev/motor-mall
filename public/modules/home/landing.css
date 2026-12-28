@@ -1,0 +1,54 @@
+:root{--r:#c8102e;--k:#0a0a0b;--w:#fff;--g:#f3f2f0;--y:#ff4a62}
+body[data-route="/"] main{width:100%;margin:0}
+.lp .btn{display:inline-block;background:var(--r);color:var(--w);padding:10px 24px;border-radius:6px;text-decoration:none;font-weight:600}
+.lp section{padding:90px 6vw}
+.lp h1{font-size:clamp(2.4rem,7vw,5.5rem);font-weight:900;line-height:1.25}
+.lp h2{font-size:clamp(1.8rem,4.5vw,3.2rem);font-weight:900;line-height:1.35;margin-bottom:28px}
+.lp .dark{background:var(--k);color:var(--w)}
+.lp .hero{min-height:88vh;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:center;gap:30px;border-bottom:8px solid var(--r)}
+.lp .hero p{opacity:.75;font-size:1.15rem;margin:14px 0 26px}
+.lp svg{width:100%;height:auto;display:block}
+.lp .search{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;background:var(--w);padding:18px;border-radius:12px;margin:-45px 6vw 0;position:relative;box-shadow:0 20px 50px #0002}
+.lp .search span{border:1px solid #ddd;border-radius:6px;padding:11px;color:#666}
+.lp .pin{overflow:hidden;padding-inline:0}
+.lp .pin h2{padding-inline:6vw}
+.lp .track{display:flex;gap:22px;padding-inline:6vw;width:max-content}
+.lp .track .card{width:min(78vw,360px);background:var(--w);color:var(--k);border-radius:12px;padding:28px;border-bottom:6px solid var(--r)}
+.lp .track .card svg{height:190px}
+.lp .track .card h3{font-size:1.5rem;font-weight:900}
+.lp .steps{display:grid;gap:18px;max-width:850px;margin:auto}
+.lp .step{display:flex;gap:22px;background:var(--w);border-radius:12px;padding:24px}
+.lp .step b{font-size:3rem;color:var(--r);line-height:1}
+.lp .step h3{font-weight:900}
+.lp .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
+.lp .tile{border:1px solid #ffffff2a;border-radius:12px;padding:24px}
+.lp .tile h3{color:#ff4a62;font-weight:900}
+.lp .end{background:var(--r);color:var(--w);text-align:center}
+.lp .end .btn{background:var(--k)}
+.lp .mq{overflow:hidden;background:var(--r);color:#fff;white-space:nowrap;padding:16px 0;font-size:2rem;font-weight:800;direction:ltr}
+.lp .mq div{display:inline-block;direction:rtl}
+.lp #say{font-size:clamp(1.7rem,4.5vw,3.6rem);font-weight:500;line-height:1.9;max-width:1100px}
+.lp .parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:24px}
+.lp .parts figure{background:var(--k);border-radius:50%;padding:22%;aspect-ratio:1}
+.lp .road{position:relative;max-width:900px;margin:auto;padding-inline-start:90px}
+.lp .road:before{content:"";position:absolute;inset-inline-start:10px;top:0;bottom:0;width:50px;background:var(--k)}
+.lp .road:after{content:"";position:absolute;inset-inline-start:33px;top:0;bottom:0;border-inline-start:4px dashed var(--y)}
+.lp #drv{position:absolute;inset-inline-start:17px;top:0;width:36px;z-index:2}
+.lp .stop{min-height:55vh;display:flex;flex-direction:column;justify-content:center}
+.lp .stop h3{font-size:2rem;font-weight:800}
+.lp .row{display:flex;justify-content:space-between;gap:20px;padding:26px 0;border-bottom:1px solid #8886;font-size:clamp(1.1rem,3vw,2rem)}
+.lp .row span:last-child{color:var(--y);font-size:1rem;align-self:center}
+.lp details{border-bottom:2px solid var(--k);padding:22px 0;font-size:1.2rem}
+.lp summary{cursor:pointer;font-weight:800}
+.lp .search input,.lp .search a,.lp .search span{border:1px solid #ddd;border-radius:6px;padding:11px;color:#555;text-decoration:none;min-width:0}
+.lp .search{color:var(--k)}
+.lp .search select{border:1px solid #ddd;border-radius:6px;padding:11px;min-width:0;font:inherit}
+.lp .card h3 a{color:inherit}
+html[dir=ltr] .lp .mq div{direction:ltr}
+.lp .gauge{max-width:240px;margin-top:30px}
+.lp .btn{border:0;padding:10px 24px}
+.soon{display:inline-block;font-style:normal;font-size:.75rem;font-weight:800;line-height:1.6;padding:1px 10px;border-radius:99px;background:#ffd66b;color:#0a0a0b;vertical-align:middle}
+.hint{margin:-14px 0 14px}
+.live{width:min(100% - 32px,1100px);margin:0 auto;padding:40px 0}
+.live section{margin-bottom:36px}
+.live h2{font-weight:900;margin-bottom:14px}

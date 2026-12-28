@@ -5,6 +5,10 @@
         && !('hidden' in request.resource.data)
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.storeId.matches(request.auth.uid + '_[1-5]')
+        && request.resource.data.condition in ['new', 'aftermarket', 'used', 'refurbished']
+        && request.resource.data.fits is list && request.resource.data.fits.size() >= 1 && request.resource.data.fits.size() <= 10
+        && request.resource.data.returnDays is int && request.resource.data.returnDays >= 0 && request.resource.data.returnDays <= 365
+        && request.resource.data.shippingFee is number && request.resource.data.shippingFee >= 0
         && request.resource.data.price > 0
         && request.resource.data.stock is int && request.resource.data.stock >= 0
         && request.resource.data.title.size() <= 100 && request.resource.data.images.size() <= 4;

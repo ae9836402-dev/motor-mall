@@ -1,3 +1,4 @@
+import { subName } from '../../core/subs.js';
 import { el, page } from '../../core/dom.js';
 import { getFirebase } from '../../core/firebase.js';
 import { safely } from '../../core/safe.js';
@@ -13,7 +14,7 @@ const load = () => safely(async () => {
 }, parse(defaults), 5000);
 
 const grid = async (ctx) => el('div', { className: 'grid' }, ...(await load()).map((c) =>
-  el('a', { className: 'card', href: `#/parts?cat=${c.id}` }, el('strong', { textContent: c[ctx.lang] }), el('p', { textContent: c.subs.join('، ') }))));
+  el('a', { className: 'card', href: `#/parts?cat=${c.id}` }, el('strong', { textContent: c[ctx.lang] }), el('p', { textContent: c.subs.map((s) => subName(s, ctx.lang)).join(ctx.lang === 'en' ? ', ' : '، ') }))));
 
 async function edit({ t }, fb) {
   const area = el('textarea', { rows: 14, value: (await fb.store.getDoc(ref(fb))).data()?.text || defaults });

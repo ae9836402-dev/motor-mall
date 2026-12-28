@@ -63,7 +63,7 @@ export async function manage(ctx) {
   if (!verified) return page(t('stores.mine'), t('stores.mineIntro'), card(t('stores.needVerify')), el('a', { className: 'btn', href: user ? '#/sell' : '#/login', textContent: t('stores.go') }));
   const stores = await data.mine(fb, user.uid);
   const free = [1, 2, 3, 4, 5].map((n) => `${user.uid}_${n}`).find((id) => !stores.some((s) => s.id === id));
-  const extra = stores.length ? await Promise.all(ctx.slot('store:manage').map((s) => safely(() => s.render(ctx, fb, user.uid, stores), card(t('failed'))))) : [];
+  const extra = stores.length && !ctx.slot('dashboard:present').length ? await Promise.all(ctx.slot('store:manage').map((s) => safely(() => s.render(ctx, fb, user.uid, stores), card(t('failed'))))) : [];
   return page(t('stores.mine'), t('stores.mineIntro'), ...extra,
     ...stores.map((s) => el('details', {}, el('summary', { textContent: s.name }), editor(t, fb, s.id, user.uid, s))),
     free && el('details', { open: !stores.length }, el('summary', { textContent: t('stores.create') }), editor(t, fb, free, user.uid)));
@@ -74,5 +74,5 @@ export async function policy({ t }, partId, part) {
   const store = await data.one(fb, part.storeId);
   const settings = (await fb.store.getDoc(fb.store.doc(fb.db, 'settings', 'app'))).data() ?? {};
   return el('div', { className: 'card' }, el('strong', { textContent: t('stores.policy') }), el('p', { textContent: store?.policy ?? '' }),
-    settings.returnsOn === false ? null : el('p', { textContent: `${t('stores.returnDays')} ${settings.returnDays ?? 14}` }));
+    settings.returnsOn === false ? null : el('p', { textContent: t('stores.perPart') }));
 }

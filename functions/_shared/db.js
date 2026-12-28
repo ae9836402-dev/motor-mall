@@ -40,9 +40,17 @@ export async function connect(env) {
         ...(stamp ? { updateTransforms: [{ fieldPath: stamp, setToServerValue: 'REQUEST_TIME' }] } : {}) };
     },
     async find(collection, field, value) {
-      const res = await fetch(`${base}${root}:runQuery`, { method: 'POST', headers, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: collection }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: encode(value) } }, limit: 200 } }) });
-      if (!res.ok) throw new Error('read');
-      return (await res.json()).filter((r) => r.document).map((r) => ({ id: r.document.name.split('/').pop(), ...unfields(r.document.fields), updateTime: r.document.updateTime }));
+      const all = [];
+      for (let after = null; ;) {
+        const res = await fetch(`${base}${root}:runQuery`, { method: 'POST', headers, body: JSON.stringify({ structuredQuery: {
+          from: [{ collectionId: collection }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: encode(value) } },
+          orderBy: [{ field: { fieldPath: '__name__' } }], ...(after ? { startAt: { values: [{ referenceValue: after }], before: false } } : {}), limit: 300 } }) });
+        if (!res.ok) throw new Error('read');
+        const docs = (await res.json()).filter((r) => r.document).map((r) => r.document);
+        all.push(...docs.map((x) => ({ id: x.name.split('/').pop(), ...unfields(x.fields), updateTime: x.updateTime })));
+        if (docs.length < 300) return all;
+        after = docs.at(-1).name;
+      }
     },
     async commit(writes) {
       const res = await fetch(`${base}${root}:commit`, { method: 'POST', headers, body: JSON.stringify({ writes }) });

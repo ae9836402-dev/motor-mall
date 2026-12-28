@@ -9,7 +9,7 @@ test('السلة: بدون تكرار، وكمية محدودة، وتخزين �
   assert.deepEqual(read(), []);
 });
 test('الشحن والحالات', () => {
-  const s = { governorate: 'الدقهلية', city: 'المنصورة', address: 'شارع الجمهورية', phone: '01000000000', altPhone: '' };
+  const s = { name: 'أحمد علي', governorate: 'الدقهلية', city: 'المنصورة', address: 'شارع الجمهورية', phone: '01000000000', altPhone: '' };
   assert.equal(checkShipping(s), null);
   assert.equal(checkShipping({ ...s, phone: '1' }), 'errPhone');
   assert.deepEqual(nextStatuses('pending', 'buyer'), ['cancelled']);

@@ -18,7 +18,7 @@ test('الطلب على السيرفر: يخصم المخزون ويسجل ال�
     if (u.endsWith('/parts/p1')) return Response.json({ fields: fields(part), updateTime: 't1' });
     return new Response(null, { status: 404 });
   };
-  const shipping = { governorate: 'الدقهلية', city: 'المنصورة', address: 'شارع الجمهورية', phone: '01000000000' };
+  const shipping = { name: 'أحمد علي', governorate: 'الدقهلية', city: 'المنصورة', address: 'شارع الجمهورية', phone: '01000000000' };
   const call = (qty) => onRequestPost({ request: new Request('https://x/api/order', { method: 'POST', headers: { Authorization: 'Bearer t' }, body: JSON.stringify({ lines: [{ id: 'p1', qty }], shipping }) }), env });
   try {
     assert.equal((await call(5)).status, 409);

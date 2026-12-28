@@ -21,16 +21,7 @@ function gallery(t, fb, keys = []) {
 async function onOrder({ t }, fb, id, order, role) {
   const ref = fb.store.doc(fb.db, 'disputes', id);
   const saved = (await fb.store.getDoc(ref)).data();
-  if (!saved) {
-    if (role !== 'buyer' || !['delivered', 'completed'].includes(order.status)) return null;
-    const files = el('input', { type: 'file', accept: 'image/jpeg,image/png', multiple: true, 'aria-label': t('disputes.images') });
-    const open = async (text) => {
-      const images = await Promise.all([...files.files].slice(0, 3).map(async (file) => (await (await proof(fb, '', { method: 'POST', body: file })).json()).key));
-      await fb.store.setDoc(ref, { buyerId: order.buyerId, sellerId: order.sellerId, title: order.title, text, images, reply: '', verdict: '', createdAt: fb.store.serverTimestamp() });
-    };
-    return el('div', {}, order.status === 'delivered' ? choice(t, t('disputes.notReceived'), () => open(t('disputes.notReceived'))) : null,
-      el('label', {}, t('disputes.images'), files), textForm(t, t('disputes.text'), t('disputes.open'), open));
-  }
+  if (!saved) return null; // المشاكل الجديدة بتتقدم من الشكاوى.
   return el('div', { className: 'card' }, el('strong', { textContent: t('disputes.title') }), el('p', { textContent: saved.text }),
     saved.reply ? el('p', { textContent: `${t('disputes.seller')} ${saved.reply}` }) : null,
     el('p', { textContent: saved.verdict ? t(`disputes.${saved.verdict}`) : t('disputes.waiting') }),

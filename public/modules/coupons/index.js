@@ -30,6 +30,6 @@ async function manage({ t }, fb, uid) {
 export default {
   id: 'coupons',
   requires: ['orders', 'stores'],
-  slots: { 'checkout:coupon': [{ find }], 'store:manage': [{ order: 50, render: manage }] },
+  slots: { 'checkout:coupon': [{ find }], 'store:manage': [{ order: 50, label: 'coupons.title', render: manage }] },
   strings: words({ title: ['الكوبونات', 'Coupons'], code: ['الكود (حروف إنجليزية وأرقام)', 'Code'], percent: ['نسبة الخصم %', 'Discount %'], add: ['إضافة', 'Add'], taken: ['الكود مستخدم أو غير صالح.', 'Code taken or invalid.'], stop: ['إيقاف', 'Stop'], start: ['تشغيل', 'Start'], none: ['مفيش كوبونات.', 'No coupons.'] }),
 };

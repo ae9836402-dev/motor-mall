@@ -10,5 +10,5 @@ self.addEventListener('fetch', (event) => {
   }).catch(async () => (await caches.match(event.request)) ?? (event.request.mode === 'navigate' ? caches.match('/offline.html') : Response.error())));
 });
 
-self.addEventListener('push', (event) => event.waitUntil(self.registration.showNotification('موتور مول', { body: 'عندك إشعار جديد', icon: '/icon-192.png' })));
+self.addEventListener('push', (event) => event.waitUntil(self.registration.showNotification('Motor Mall · موتور مول', { body: 'عندك إشعار جديد', icon: '/icon-192.png' })));
 self.addEventListener('notificationclick', (event) => { event.notification.close(); event.waitUntil(clients.openWindow('/#/notifications')); });

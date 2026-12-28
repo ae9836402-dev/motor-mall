@@ -6,8 +6,10 @@
           || (isOwner(resource.data.sellerId) && resource.data.status == 'accepted' && request.resource.data.status == 'delivered'
             && request.resource.data.carrier != '' && request.resource.data.tracking != '' && request.resource.data.shippedAt == request.time
             && (!cfg('commissionOn', true) || cfg('subscriptionMode', false) || cfg('freeUntil', 0) > request.time.toMillis() || 'fee' in resource.data || charged(id)))
-          || (isOwner(resource.data.buyerId) && resource.data.status == 'delivered' && request.resource.data.status == 'completed'
+          || (isOwner(resource.data.buyerId) && resource.data.get('payment', 'cod') != 'online' && resource.data.status == 'delivered' && request.resource.data.status == 'completed'
             && request.resource.data.completedAt == request.time));
+      allow update: if isOwner(resource.data.sellerId) && resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stage']) && request.resource.data.stage == 'preparing';
       allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feeReversed']);
 
       match /messages/{m} {

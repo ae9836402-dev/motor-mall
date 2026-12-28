@@ -1,0 +1,20 @@
+    match /partRequests/{id} {
+      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || isSeller() || isAdmin());
+      allow create: if request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'title', 'make', 'model', 'year', 'note', 'status', 'createdAt', 'budget', 'neededBy', 'image'])
+        && (request.resource.data.image == '' || request.resource.data.image.matches('requests/' + request.auth.uid + '/.*'))
+        && request.resource.data.title is string && request.resource.data.title.size() <= 100 && request.resource.data.note.size() <= 500
+        && request.resource.data.status == 'open' && request.resource.data.createdAt == request.time;
+      allow update: if isOwner(resource.data.uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'closed';
+      allow delete: if isAdmin() || isOwner(resource.data.uid);
+    }
+    match /partOffers/{id} {
+      allow read: if request.auth != null && (request.auth.uid in [resource.data.buyerId, resource.data.sellerId] || isAdmin());
+      allow create, update: if isSeller() && request.resource.data.sellerId == request.auth.uid
+        && id == request.resource.data.requestId + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['requestId', 'buyerId', 'sellerId', 'partId', 'title', 'price'])
+        && get(/databases/$(database)/documents/partRequests/$(request.resource.data.requestId)).data.status == 'open'
+        && get(/databases/$(database)/documents/partRequests/$(request.resource.data.requestId)).data.uid == request.resource.data.buyerId
+        && get(/databases/$(database)/documents/parts/$(request.resource.data.partId)).data.ownerId == request.auth.uid;
+    }
