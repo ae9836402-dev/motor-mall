@@ -16,3 +16,7 @@ export function nextStatuses(status, role) {
 }
 
 export { hasContact } from '../../core/contact.js';
+
+// مراحل تفصيلية جوه الحالة: بعد القبول (تجهيز ثم تغليف)، وبعد الشحن (خرج للتسليم).
+export const stageOf = (o) => (o.status === 'accepted' && ['preparing', 'packed'].includes(o.stage) ? o.stage : o.status === 'delivered' && o.stage === 'out' ? 'out' : o.status);
+export const nextStage = (o) => ({ accepted: 'preparing', preparing: 'packed', delivered: 'out' })[stageOf(o)] ?? null;

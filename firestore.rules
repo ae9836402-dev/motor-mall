@@ -14,6 +14,20 @@ service cloud.firestore {
     match /parts/{id} { allow update: if isAdmin(); }
     match /orders/{id} { allow create, delete: if isAdmin(); }
     match /orderArchive/{id} { allow read, write: if isAdmin(); }
+    match /settings/ads {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /ads/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /adRequests/{id} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if isSeller() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'pending'
+        && get(/databases/$(database)/documents/parts/$(request.resource.data.partId)).data.ownerId == request.auth.uid;
+      allow update: if isAdmin();
+    }
     match /visits/{day} { allow read: if isAdmin(); }
     match /users/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
@@ -197,8 +211,9 @@ service cloud.firestore {
             && (!cfg('commissionOn', true) || cfg('subscriptionMode', false) || cfg('freeUntil', 0) > request.time.toMillis() || 'fee' in resource.data || charged(id)))
           || (isOwner(resource.data.buyerId) && resource.data.get('payment', 'cod') != 'online' && resource.data.status == 'delivered' && request.resource.data.status == 'completed'
             && request.resource.data.completedAt == request.time));
-      allow update: if isOwner(resource.data.sellerId) && resource.data.status == 'accepted'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stage']) && request.resource.data.stage == 'preparing';
+      allow update: if isOwner(resource.data.sellerId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stage'])
+        && ((resource.data.status == 'accepted' && (request.resource.data.stage == 'preparing' || request.resource.data.stage == 'packed'))
+          || (resource.data.status == 'delivered' && request.resource.data.stage == 'out'));
       allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feeReversed']);
 
       match /messages/{m} {

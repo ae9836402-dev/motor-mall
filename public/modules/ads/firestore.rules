@@ -1,0 +1,14 @@
+    match /settings/ads {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /ads/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /adRequests/{id} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if isSeller() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'pending'
+        && get(/databases/$(database)/documents/parts/$(request.resource.data.partId)).data.ownerId == request.auth.uid;
+      allow update: if isAdmin();
+    }

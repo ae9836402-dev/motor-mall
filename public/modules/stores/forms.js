@@ -5,7 +5,7 @@ import { governorates, governoratesEn } from '../../core/places.js';
 import { uploadImage } from './image.js';
 import * as data from './data.js';
 
-export const THEMES = ['showroom', 'garage', 'racing', 'blueprint', 'road', 'steel'];
+export const THEMES = ['showroom', 'garage', 'racing', 'blueprint', 'road', 'steel', 'desert', 'night', 'forest', 'ocean', 'carbon', 'sunset'];
 const input = (value, props = {}) => el('input', { ...props, value: value ?? '' });
 const area = (value, maxLength) => el('textarea', { maxLength, rows: 3, value: value ?? '' });
 const choose = (values, label, current) => { const s = el('select', {}, ...values.map((v) => el('option', { value: v, textContent: label(v) }))); s.value = current || values[0]; return s; };

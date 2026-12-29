@@ -19,6 +19,7 @@ export async function list(ctx) {
   const fbase = await getFirebase();
   const size = fbase ? (await limits(fbase)).pageSize || 12 : 12;
   let shown = size;
+  const top = (await Promise.all(ctx.slot('parts:top').map((s) => safely(() => s.render(ctx), null)))).filter(Boolean);
   const moreButton = el('button', { type: 'button', className: 'btn', textContent: t('parts.more'), onclick: () => { shown += size; draw(); } });
   const cars = (await ctx.slot('cars:source')[0]?.load()) ?? [];
   const { make, model } = carPicker(cars, lang, { make: param('make') ?? '', model: param('model') ?? '' });
@@ -38,7 +39,7 @@ export async function list(ctx) {
   const reset = () => { shown = size; draw(); };
   q.oninput = reset; sort.onchange = reset; draw();
   for (const s of [make, model, year, cond]) s.addEventListener('change', reset);
-  return page(t('parts.title'), t('parts.intro'), el('div', { className: 'filters' }, q, make, model, year, cond, sort, cat && el('a', { href: '#/parts', textContent: t('parts.clear') })), count, out, moreButton);
+  return page(t('parts.title'), t('parts.intro'), ...top, el('div', { className: 'filters' }, q, make, model, year, cond, sort, cat && el('a', { href: '#/parts', textContent: t('parts.clear') })), count, out, moreButton);
 }
 
 export async function show(ctx) {

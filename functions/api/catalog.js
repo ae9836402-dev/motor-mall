@@ -1,3 +1,4 @@
+import { indexNow } from '../_shared/indexnow.js';
 import { userId } from './kyc-image.js';
 import { connect } from '../_shared/db.js';
 import { read, write, rebuild, patch, patchStore } from '../_shared/catalog.js';
@@ -34,6 +35,7 @@ export async function onRequestPost({ request, env }) {
     } else {
       if (!/^[A-Za-z0-9]{1,128}$/.test(id ?? '')) return new Response(null, { status: 400 });
       await patch(env, db, id);
+      await indexNow(new URL(request.url).origin, [`/part/${id}`]);
     }
     return new Response(null, { status: 204 });
   } catch (error) {

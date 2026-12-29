@@ -13,6 +13,7 @@ export const page = (title, intro, ...content) =>
   el('div', {}, el('header', { className: 'page-head' }, el('h1', { textContent: title }), el('p', { textContent: intro })), ...content);
 
 export const param = (name) => new URLSearchParams(location.hash.split('?')[1]).get(name)
-  ?? (name === 'id' && !location.hash ? location.pathname.match(/^\/(?:part|store)\/([A-Za-z0-9_-]+)$/)?.[1] ?? null : null);
+  ?? (location.hash ? null : (name === 'id' && location.pathname.match(/^\/(?:part|store)\/([A-Za-z0-9_-]+)$/)?.[1])
+    || (name === 'cat' && location.pathname.match(/^\/c\/([a-z-]+)$/)?.[1]) || null);
 export const card = (text) => el('p', { className: 'card', textContent: text });
 export const field = (label, input) => el('label', {}, label, input);

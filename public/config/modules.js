@@ -16,6 +16,7 @@ export const modules = [
   { id: 'limits', enabled: true },
   { id: 'insights', enabled: true },
   { id: 'featured', enabled: true },
+  { id: 'ads', enabled: true },
   { id: 'cars', enabled: true },
   { id: 'requests', enabled: true },
   { id: 'cart', enabled: true },

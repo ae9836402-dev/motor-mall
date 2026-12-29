@@ -15,7 +15,7 @@ const lang = readLang(site.defaultLang);
 const t = createI18n(strings, lang);
 document.documentElement.lang = lang;
 document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-document.title = site.name[lang];
+if (location.pathname === '/') document.title = `${site.name[lang]} | ${site.tagline[lang]}`;
 
 const ctx = { t, lang, site, slot: (name) => slots[name] ?? [] };
 const outlet = el('main', { id: 'main', tabIndex: -1 });
@@ -33,6 +33,10 @@ startRouter({
   notFound: () => message('notFound', 'notFoundHint'),
   failed: () => message('failed', 'failedHint'),
   onChange: (path) => {
+    // بعد التنقل من رابط حقيقي نرجع العنوان للأصل، ونحدّث اسم الصفحة.
+    if (location.hash && location.pathname !== '/') history.replaceState(null, '', `/${location.hash}`);
+    const title = path === '/' ? site.tagline[lang] : outlet.querySelector('h1')?.textContent;
+    if (title) document.title = `${title} | ${site.name[lang]}`;
     header.refresh(path);
     document.body.dataset.route = path;
     scrollTo(0, 0);
