@@ -25,6 +25,6 @@ async function admin({ t }, fb) {
 
 export default {
   id: 'analytics',
-  slots: { 'store:manage': [{ order: 80, label: 'analytics.stats', render: seller }], 'admin:tabs': [{ order: 3, label: 'analytics.visits', render: admin }] },
+  slots: { 'store:manage': [{ order: 80, render: seller }], 'admin:tabs': [{ order: 3, label: 'analytics.visits', render: admin }] },
   strings: words({ stats: ['الإحصائيات والعملاء', 'Stats & customers'], customers: ['العملاء (الاسم · الطلبات · المشتريات)', 'Customers'], title: ['تحليلات متجرك', 'Your analytics'], orders: ['الطلبات:', 'Orders:'], done: ['المكتملة:', 'Completed:'], sales: ['المبيعات:', 'Sales:'], visits: ['الزيارات (آخر 14 يوم)', 'Visits (14 days)'], none: ['لسه مفيش زيارات.', 'No visits yet.'] }),
 };

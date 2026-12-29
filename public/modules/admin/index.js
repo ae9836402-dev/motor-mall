@@ -17,8 +17,9 @@ async function view(ctx) {
 export default {
   id: 'admin',
   routes: { '/admin': view },
+  slots: { 'account:menu': [{ order: 90, path: '/admin', label: 'admin.menu', visible: (fb, user) => isAdmin(fb, user.uid) }] },
   strings: {
-    ar: { title: 'لوحة الإدارة', intro: 'المراجعات والإعدادات.' },
-    en: { title: 'Admin', intro: 'Reviews and settings.' },
+    ar: { menu: 'الإدارة', title: 'لوحة الإدارة', intro: 'المراجعات والإعدادات.' },
+    en: { menu: 'Admin', title: 'Admin', intro: 'Reviews and settings.' },
   },
 };

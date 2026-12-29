@@ -1,0 +1,14 @@
+    match /settings/featured {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /featured/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /featureRequests/{id} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if isSeller() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'pending'
+        && request.resource.data.storeId.matches(request.auth.uid + '_[0-9]+');
+      allow update: if isAdmin();
+    }

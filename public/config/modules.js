@@ -14,6 +14,8 @@ export const modules = [
   { id: 'merchant', enabled: true },
   { id: 'parts', enabled: true },
   { id: 'limits', enabled: true },
+  { id: 'insights', enabled: true },
+  { id: 'featured', enabled: true },
   { id: 'cars', enabled: true },
   { id: 'requests', enabled: true },
   { id: 'cart', enabled: true },

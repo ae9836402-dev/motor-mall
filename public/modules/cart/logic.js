@@ -7,6 +7,6 @@ export function read() {
   } catch { return []; }
 }
 export function write(items) {
-  try { localStorage.setItem(KEY, JSON.stringify(items)); return true; } catch { return false; }
+  try { localStorage.setItem(KEY, JSON.stringify(items)); globalThis.dispatchEvent?.(new Event('cart:changed')); return true; } catch { return false; }
 }
 export const add = (items, id) => (items.some((i) => i.id === id) ? items : [...items, { id, qty: 1 }]);

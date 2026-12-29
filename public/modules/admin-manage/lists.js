@@ -1,3 +1,4 @@
+import { touch } from '../../core/catalog.js';
 // المستخدمين والمتاجر والقطع والتقييمات.
 import { el, card } from '../../core/dom.js';
 import { choice } from '../../core/textform.js';
@@ -33,7 +34,7 @@ export async function stores({ t }, fb) {
     const batch = writeBatch(fb.db);
     parts.docs.forEach((p) => batch.update(p.ref, { active: false, hidden: true }));
     batch.delete(doc(fb.db, 'stores', d.id));
-    await batch.commit();
+    await batch.commit(); await touch(fb, { all: true });
   })]);
 }
 
@@ -42,7 +43,7 @@ export async function parts(ctx, fb) {
   const moderate = ctx.slot('part:moderate')[0];
   const { updateDoc, deleteDoc } = fb.store;
   return list(t, await read(fb, 'parts'), (d) => `${d.data().title} · ${d.data().price}${d.data().hidden ? ` · ${t('admin-manage.hidden')}` : ''}`, (d) => [
-    ...(moderate ? moderate.actions(ctx, fb, d) : [choice(t, t(d.data().hidden ? 'admin-manage.unhide' : 'admin-manage.hide'), () => updateDoc(d.ref, { hidden: !d.data().hidden, active: Boolean(d.data().hidden) }))]),
+    ...(moderate ? moderate.actions(ctx, fb, d) : [choice(t, t(d.data().hidden ? 'admin-manage.unhide' : 'admin-manage.hide'), () => updateDoc(d.ref, { hidden: !d.data().hidden, active: Boolean(d.data().hidden) }).then(() => touch(fb, { id: d.id })))]),
     sure(t, t('admin-manage.remove'), () => deleteDoc(d.ref)),
   ]);
 }

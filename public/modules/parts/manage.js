@@ -1,3 +1,4 @@
+import { touch } from '../../core/catalog.js';
 import { subName } from '../../core/subs.js';
 // إدارة قطع التاجر: إضافة وتعديل وإيقاف وحذف.
 import { el, field } from '../../core/dom.js';
@@ -6,6 +7,14 @@ import * as data from './data.js';
 import { condSelect } from '../../core/cars.js';
 import { fitsEditor } from './fits.js';
 import { checkPart } from './logic.js';
+
+// بحث في قطعك، وإظهار أو إخفاء أي قطعة من غير ما تمسحها.
+function searchable(node, t) {
+  const search = el('input', { type: 'search', placeholder: t('parts.search'), 'aria-label': t('parts.search') });
+  search.oninput = () => { for (const row of node.querySelectorAll('[data-part]')) row.hidden = !row.textContent.toLowerCase().includes(search.value.trim().toLowerCase()); };
+  node.prepend(search);
+  return node;
+}
 
 export async function manage(ctx, fb, uid, stores) {
   const { t, lang } = ctx;
@@ -59,7 +68,16 @@ export async function manage(ctx, fb, uid, stores) {
     return form;
   };
   const rows = (await data.owned(fb, uid)).filter((p) => !ctx.storeId || p.storeId === ctx.storeId).map((part) => {
-    const row = el('details', {}, el('summary', { textContent: part.title }), editor(part));
+    const summary = () => `${part.title} · ${part.price} · ${t('parts.stock')}: ${part.stock}${part.active ? '' : ` · ${t('parts.off')}`}`;
+    const row = el('details', { 'data-part': '' }, el('summary', { textContent: summary() }), editor(part));
+    // القطعة المخفية من الإدارة التاجر ما يقدرش يظهرها.
+    if (!part.hidden) row.append(el('button', { type: 'button', textContent: t(part.active ? 'parts.hide' : 'parts.showPart'), onclick: async (event) => {
+      try {
+        await fb.store.updateDoc(fb.store.doc(fb.db, 'parts', part.id), { active: !part.active });
+        part.active = !part.active; row.firstChild.textContent = summary(); event.target.textContent = t(part.active ? 'parts.hide' : 'parts.showPart');
+        await touch(fb, { id: part.id });
+      } catch (error) { console.error(error); event.target.textContent = t('parts.editFirst'); }
+    } }));
     row.append(el('button', { type: 'button', textContent: t('parts.remove'), onclick: async (event) => {
       // ضغطتين للتأكيد
       if (!event.target.dataset.sure) { event.target.dataset.sure = '1'; return void (event.target.textContent = t('parts.sure')); }
@@ -67,5 +85,5 @@ export async function manage(ctx, fb, uid, stores) {
     } }));
     return row;
   });
-  return el('section', {}, el('details', {}, el('summary', { textContent: t('parts.add') }), editor()), ...rows);
+  return searchable(el('section', {}, el('details', {}, el('summary', { textContent: t('parts.add') }), editor()), ...rows), t);
 }

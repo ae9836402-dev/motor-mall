@@ -3,9 +3,10 @@ import { login, register, reset, account } from './views.js';
 export default {
   id: 'auth',
   routes: { '/login': login, '/register': register, '/reset': reset, '/account': account },
-  nav: [{ path: '/account', label: 'auth.account', order: 80 }],
+  slots: { 'account:menu': [{ order: 10, path: '/account', label: 'auth.profile' }] },
   strings: {
     ar: {
+      profile: 'الملف الشخصي',
       login: 'دخول',
       loginIntro: 'ادخل عشان تتابع طلباتك.',
       register: 'حساب جديد',
@@ -35,6 +36,7 @@ export default {
       errUnknown: 'حصلت مشكلة، جرّب تاني.',
     },
     en: {
+      profile: 'Profile',
       login: 'Log in',
       loginIntro: 'Sign in to follow your orders.',
       register: 'Create account',

@@ -96,12 +96,18 @@ async function adminTab(ctx, fb) {
   return found.length ? el('div', {}, ...await Promise.all(found.map((d) => box(ctx, fb, uid, d, true)))) : card(t('complaints.none'));
 }
 
+async function storeTab(ctx, fb, uid) {
+  const { collection, query, where, getDocs } = fb.store;
+  const found = (await getDocs(query(collection(fb.db, 'complaints'), where('againstId', '==', uid)))).docs;
+  return found.length ? el('div', {}, ...await Promise.all(found.map((d) => box(ctx, fb, uid, d)))) : card(ctx.t('complaints.none'));
+}
+
 const onOrder = ({ t }, fb, id, order, role) => (role ? el('a', { href: `#/complaints?order=${id}`, textContent: t('complaints.onThis') }) : null);
 
 export default {
   id: 'complaints',
   requires: ['auth'],
   routes: { '/complaints': view },
-  slots: { 'order:sections': [{ render: onOrder }], footer: [{ order: 11, path: '/complaints', label: 'complaints.title' }], 'admin:tabs': [{ order: 19, label: 'complaints.title', render: adminTab }] },
+  slots: { 'store:manage': [{ order: 35, label: 'complaints.title', render: storeTab }], 'account:menu': [{ order: 40, path: '/complaints', label: 'complaints.title' }], 'order:sections': [{ render: onOrder }], footer: [{ order: 11, path: '/complaints', label: 'complaints.title' }], 'admin:tabs': [{ order: 19, label: 'complaints.title', render: adminTab }] },
   strings: words({ title: ['الشكاوى', 'Complaints'], intro: ['قدّم شكوى وتابعها مع الإدارة.', 'File and follow complaints.'], login: ['ادخل لحسابك', 'Log in'], type: ['نوع الشكوى', 'Type'], order: ['طلب', 'Order'], notReceived: ['لم يصلني الطلب', 'Not received'], refund: ['استرداد كامل', 'Full refund'], refundLessShipping: ['استرداد ناقص الشحن', 'Refund minus shipping'], paySeller: ['لصالح التاجر', 'For seller'], return: ['مرتجع', 'Return'], product: ['منتج', 'Product'], seller: ['تاجر', 'Seller'], buyer: ['عميل', 'Buyer'], payment: ['دفع', 'Payment'], other: ['أخرى / الطرف التاني', 'Other party'], text: ['التفاصيل', 'Details'], images: ['صور (حتى 3)', 'Photos (max 3)'], submit: ['ابعت الشكوى', 'Submit'], error: ['ما اتبعتتش. لو قدمت شكوى على الطلب ده قبل كده، كمّل فيها.', 'Not sent. You may already have one for this order.'], onOrder: ['شكوى على طلب:', 'About order:'], onThis: ['قدّم شكوى على الطلب', 'File a complaint'], viewOrder: ['عرض الطلب', 'View order'], mine: ['شكاويك', 'Yours'], about: ['شكاوى عليك', 'About you'], complainant: ['صاحب الشكوى', 'Complainant'], staff: ['الإدارة', 'Admin'], open: ['جديدة', 'Open'], in_review: ['تحت المراجعة', 'In review'], resolved: ['اتحلت', 'Resolved'], closed: ['مقفولة', 'Closed'], reply: ['ردك', 'Reply'], send: ['ابعت', 'Send'], do_in_review: ['بدء المراجعة', 'Review'], do_resolved: ['تم الحل', 'Resolve'], do_closed: ['إغلاق', 'Close'], none: ['مفيش شكاوى.', 'None.'] }),
 };

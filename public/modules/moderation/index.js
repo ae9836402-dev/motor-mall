@@ -1,3 +1,4 @@
+import { touch } from '../../core/catalog.js';
 import { el, card } from '../../core/dom.js';
 import { words } from '../../core/i18n.js';
 import { textForm, choice } from '../../core/textform.js';
@@ -8,9 +9,9 @@ const tell = async (fb, partId) => fetch('/api/notify', { method: 'POST', body: 
 const change = async (fb, ref, data) => { await fb.store.updateDoc(ref, data); await tell(fb, ref.id); };
 
 function actions({ t }, fb, d) {
-  if (d.data().hidden) return [choice(t, t('moderation.restore'), () => change(fb, d.ref, { hidden: false, active: true, moderationReason: '' }))];
+  if (d.data().hidden) return [choice(t, t('moderation.restore'), () => change(fb, d.ref, { hidden: false, active: true, moderationReason: '' }).then(() => touch(fb, { id: d.id })))];
   const select = el('select', { 'aria-label': t('moderation.reason') }, ...Object.entries(reasons).map(([value, textContent]) => el('option', { value, textContent })));
-  return [select, choice(t, t('moderation.hide'), () => change(fb, d.ref, { hidden: true, active: false, moderationReason: select.value }))];
+  return [select, choice(t, t('moderation.hide'), () => change(fb, d.ref, { hidden: true, active: false, moderationReason: select.value }).then(() => touch(fb, { id: d.id })))];
 }
 
 // التاجر: القطع المخفية وسببها والتظلم.
@@ -41,7 +42,7 @@ async function appeals({ t }, fb) {
   const found = (await getDocs(collection(fb.db, 'appeals'))).docs;
   if (!found.length) return card(t('moderation.none'));
   return el('div', {}, ...found.map((d) => el('div', { className: 'card' }, el('strong', { textContent: d.data().title }), el('p', { textContent: d.data().text }),
-    choice(t, t('moderation.restore'), async () => { await change(fb, doc(fb.db, 'parts', d.id), { hidden: false, active: true, moderationReason: '' }); await deleteDoc(d.ref); }),
+    choice(t, t('moderation.restore'), async () => { await change(fb, doc(fb.db, 'parts', d.id), { hidden: false, active: true, moderationReason: '' }).then(() => touch(fb, { id: d.id })); await deleteDoc(d.ref); }),
     choice(t, t('moderation.reject'), () => deleteDoc(d.ref)))));
 }
 

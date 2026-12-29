@@ -152,6 +152,22 @@ service cloud.firestore {
     match /escrow/{id} { allow read: if isAdmin() || (request.auth != null && request.auth.uid in [resource.data.buyerId, resource.data.sellerId]); }
     match /wallets/{uid} { allow read: if isOwner(uid) || isAdmin(); }
     match /withdrawals/{id} { allow read: if isAdmin() || isOwner(resource.data.uid); }
+    match /settings/featured {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /featured/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /featureRequests/{id} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if isSeller() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'pending'
+        && request.resource.data.storeId.matches(request.auth.uid + '_[0-9]+');
+      allow update: if isAdmin();
+    }
+    // الكتابة من السيرفر فقط. التاجر يقرا إحصائيات متاجره.
+    match /storeStats/{id} { allow read: if isAdmin() || (request.auth != null && id.matches(request.auth.uid + '_[0-9]+')); }
     match /settings/limits {
       allow read: if true;
       allow write: if isAdmin();
@@ -287,9 +303,12 @@ service cloud.firestore {
     }
     match /stores/{id} {
       allow read: if true;
-      allow create, update: if isSeller() && id.matches(request.auth.uid + '_[1-5]')
+      // رقم المتجر في آخر المعرف، وأقصى عدد يحدده الأدمن (الافتراضي 5) عند الإنشاء.
+      allow create, update: if isSeller() && id.matches(request.auth.uid + '_[0-9]{1,3}')
+        && (resource != null || (int(id.split('_')[1]) >= 1 && int(id.split('_')[1]) <= (exists(/databases/$(database)/documents/settings/limits)
+          ? get(/databases/$(database)/documents/settings/limits).data.get('maxStores', 5) : 5)))
         && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.keys().hasOnly(['ownerId', 'name', 'about', 'policy', 'logo', 'cover', 'theme'])
+        && request.resource.data.keys().hasOnly(['ownerId', 'name', 'about', 'policy', 'logo', 'cover', 'theme', 'tagline', 'governorate', 'city', 'categories', 'returnPolicy', 'paused', 'sort', 'layout', 'banner'])
         && request.resource.data.name.size() <= 60 && request.resource.data.about.size() <= 500
         && request.resource.data.policy.size() <= 1000;
     }

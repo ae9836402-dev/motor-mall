@@ -3,6 +3,7 @@ import { userId } from './kyc-image.js';
 import { feeOf, isFree } from '../../public/modules/dues/logic.js';
 import { notify } from '../_shared/notify.js';
 import { isHeld } from '../_shared/holding.js';
+import { patch } from '../_shared/catalog.js';
 import { credit, rid } from '../_shared/money.js';
 import { connect } from '../_shared/db.js';
 import { price } from '../../public/modules/orders/price.js';
@@ -34,6 +35,7 @@ async function create(db, uid, body, env) {
     if (part.stock < qty) return fail('stock', 409);
     if (((await db.get(`strikes/${part.ownerId}`))?.count ?? 0) >= 3) return fail('unavailable', 409);
     const seller = part.ownerId;
+    if (part?.storeId && (await db.get(`stores/${part.storeId}`))?.paused) return fail('paused', 409);
     if (!blocked.has(seller)) {
       let subscription = await db.get(`subscriptions/${seller}`);
       // أول طلب لتاجر ملوش معاد: تبدأ الفترة المجانية.
@@ -114,7 +116,15 @@ export async function onRequestPost({ request, env }) {
   if (!uid) return fail('login', 401);
   const body = await request.json().catch(() => ({}));
   try {
-    const db = await connect(env);
+    const base = await connect(env);
+    // بعد أي تغيير في المخزون نحدّث النسخة المحفوظة، ومن غير ما فشلها يأثر على الطلب.
+    const db = { ...base, commit: async (writes) => {
+      await base.commit(writes);
+      for (const w of writes) {
+        const id = w.update?.name.match(/\/parts\/([^/]+)$/)?.[1];
+        if (id && env.KYC) await patch(env, base, id).catch((error) => console.error(error.message));
+      }
+    } };
     if (body.action === 'release') return await release(db, uid, body.seller);
     return body.action === 'cancel' ? await cancel(db, uid, body.id) : await create(db, uid, body, env);
   } catch (error) {

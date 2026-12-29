@@ -27,8 +27,13 @@ export default {
   id: 'cart',
   requires: ['parts'],
   routes: { '/cart': view },
-  nav: [{ path: '/cart', label: 'cart.title', order: 70 }],
   slots: {
+    'header:icons': [{ order: 10, render: ({ t }) => {
+      const badge = el('b', { className: 'badge' });
+      const count = () => { const n = read().reduce((s, i) => s + i.qty, 0); badge.textContent = n; badge.hidden = !n; };
+      count(); addEventListener('cart:changed', count, { once: true });
+      return el('a', { href: '#/cart', className: 'icon', 'aria-label': t('cart.title') }, '🛒', badge);
+    } }],
     'part:actions': [{ render: ({ t }, id) => el('button', { type: 'button', className: 'btn', textContent: t('cart.add'), onclick: () => { if (write(add(read(), id))) location.hash = '/cart'; } }) }],
   },
   strings: words({ title: ['السلة', 'Cart'], intro: ['راجع قطعك قبل الطلب.', 'Review before ordering.'], empty: ['السلة فاضية.', 'Your cart is empty.'], browse: ['تصفح القطع', 'Browse parts'], qty: ['الكمية', 'Quantity'], remove: ['شيل', 'Remove'], total: ['إجمالي القطع (ج.م):', 'Parts total (EGP):'], add: ['أضف للسلة', 'Add to cart'] }),

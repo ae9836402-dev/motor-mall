@@ -1,0 +1,2 @@
+    // الكتابة من السيرفر فقط. التاجر يقرا إحصائيات متاجره.
+    match /storeStats/{id} { allow read: if isAdmin() || (request.auth != null && id.matches(request.auth.uid + '_[0-9]+')); }
