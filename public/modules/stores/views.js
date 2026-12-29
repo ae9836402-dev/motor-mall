@@ -9,7 +9,7 @@ const picture = (key, className, alt) => (key ? el('img', { className, src: `/ap
 export async function list(ctx) {
   const { t } = ctx;
   const fb = await getFirebase();
-  const featured = (await safely(() => ctx.slot('stores:featured')[0]?.ids(fb), [])) ?? [];
+  const featured = ((fb ? await safely(() => ctx.slot('stores:featured')[0]?.ids(fb), []) : [])) ?? [];
   const stores = (fb ? await data.all(fb) : []).filter((s) => !s.paused).sort((a, b) => featured.includes(b.id) - featured.includes(a.id));
   return page(t('stores.title'), t('stores.intro'), stores.length
     ? el('div', { className: 'grid' }, ...stores.map((s) => el('a', { className: 'card', href: `#/store?id=${s.id}` }, picture(s.logo, 'logo', s.name),

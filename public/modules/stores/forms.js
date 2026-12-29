@@ -26,7 +26,7 @@ export function createForm(t, fb, id, ownerId) {
   policy.required = true;
   return form(t, [['name', name], ['about', about], ['policy', policy]], 'stores.create', async () => {
     await data.save(fb, id, { ownerId, name: name.value.trim(), about: about.value.trim(), policy: policy.value.trim(), logo: '', cover: '', theme: 'showroom' });
-    location.hash = `#/merchant?store=${id}&tab=stores`;
+    location.hash = `#/merchant?store=${id}&tab=stores.settings`;
   });
 }
 

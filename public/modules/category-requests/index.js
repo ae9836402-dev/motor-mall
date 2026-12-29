@@ -14,6 +14,6 @@ async function admin({ t }, fb) {
 export default {
   id: 'category-requests',
   requires: ['categories', 'stores'],
-  slots: { 'store:manage': [{ order: 90, render: seller }], 'admin:tabs': [{ order: 41, label: 'category-requests.title', render: admin }] },
+  slots: { 'store:manage': [{ order: 90, label: 'category-requests.title', render: seller }], 'admin:tabs': [{ order: 41, label: 'category-requests.title', render: admin }] },
   strings: words({ title: ['طلبات التصنيف', 'Category requests'], ask: ['اطلب تصنيف جديد', 'Request a category'], name: ['اسم التصنيف ومكانه', 'Category name'], send: ['ابعت', 'Send'], help: ['ضيفه من تبويب الأقسام، وبعدين علّمه تم.', 'Add it in Categories, then mark done.'], done: ['تم', 'Done'], none: ['مفيش طلبات.', 'No requests.'] }),
 };

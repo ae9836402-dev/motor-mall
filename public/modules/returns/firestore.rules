@@ -1,6 +1,8 @@
     match /returns/{id} {
       allow get: if isAdmin() || (request.auth != null && (resource == null || request.auth.uid in [resource.data.buyerId, resource.data.sellerId]));
       allow list: if isAdmin() || (request.auth != null && resource.data.sellerId == request.auth.uid);
+      allow update: if isOwner(resource.data.sellerId) && resource.data.status == 'refunded' && resource.data.get('restocked', false) == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['restocked']) && request.resource.data.restocked == true;
       allow create: if cfg('returnsOn', true)
         && request.resource.data.keys().hasOnly(['buyerId', 'sellerId', 'title', 'type', 'reason', 'images', 'status'])
         && request.resource.data.type in ['damaged', 'different', 'mismatch', 'unfit', 'dislike']

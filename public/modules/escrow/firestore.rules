@@ -3,6 +3,6 @@
       allow write: if isAdmin();
     }
     // الفلوس بتتكتب من السيرفر فقط.
-    match /escrow/{id} { allow read: if isAdmin() || (request.auth != null && request.auth.uid in [resource.data.buyerId, resource.data.sellerId]); }
+    match /escrow/{id} { allow read: if isAdmin() || (request.auth != null && (request.auth.uid == resource.data.sellerId || request.auth.uid == resource.data.buyerId)); }
     match /wallets/{uid} { allow read: if isOwner(uid) || isAdmin(); }
     match /withdrawals/{id} { allow read: if isAdmin() || isOwner(resource.data.uid); }

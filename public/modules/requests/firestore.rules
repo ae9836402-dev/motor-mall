@@ -10,7 +10,7 @@
       allow delete: if isAdmin() || isOwner(resource.data.uid);
     }
     match /partOffers/{id} {
-      allow read: if request.auth != null && (request.auth.uid in [resource.data.buyerId, resource.data.sellerId] || isAdmin());
+      allow read: if request.auth != null && (request.auth.uid == resource.data.buyerId || request.auth.uid == resource.data.sellerId || isAdmin());
       allow create, update: if isSeller() && request.resource.data.sellerId == request.auth.uid
         && id == request.resource.data.requestId + '_' + request.auth.uid
         && request.resource.data.keys().hasOnly(['requestId', 'buyerId', 'sellerId', 'partId', 'title', 'price'])

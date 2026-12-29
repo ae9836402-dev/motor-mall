@@ -41,7 +41,7 @@ service cloud.firestore {
     }
     match /complaints/{id} {
       allow get: if isAdmin() || (request.auth != null && (resource == null || request.auth.uid in [resource.data.uid, resource.data.againstId]));
-      allow list: if isAdmin() || (request.auth != null && request.auth.uid in [resource.data.uid, resource.data.againstId]);
+      allow list: if isAdmin() || (request.auth != null && (request.auth.uid == resource.data.uid || request.auth.uid == resource.data.againstId));
       allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'againstId', 'orderId', 'type', 'text', 'images', 'status', 'createdAt'])
         && request.resource.data.status == 'open' && request.resource.data.createdAt == request.time
@@ -149,7 +149,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     // الفلوس بتتكتب من السيرفر فقط.
-    match /escrow/{id} { allow read: if isAdmin() || (request.auth != null && request.auth.uid in [resource.data.buyerId, resource.data.sellerId]); }
+    match /escrow/{id} { allow read: if isAdmin() || (request.auth != null && (request.auth.uid == resource.data.sellerId || request.auth.uid == resource.data.buyerId)); }
     match /wallets/{uid} { allow read: if isOwner(uid) || isAdmin(); }
     match /withdrawals/{id} { allow read: if isAdmin() || isOwner(resource.data.uid); }
     match /settings/featured {
@@ -248,7 +248,7 @@ service cloud.firestore {
       allow delete: if isAdmin() || isOwner(resource.data.uid);
     }
     match /partOffers/{id} {
-      allow read: if request.auth != null && (request.auth.uid in [resource.data.buyerId, resource.data.sellerId] || isAdmin());
+      allow read: if request.auth != null && (request.auth.uid == resource.data.buyerId || request.auth.uid == resource.data.sellerId || isAdmin());
       allow create, update: if isSeller() && request.resource.data.sellerId == request.auth.uid
         && id == request.resource.data.requestId + '_' + request.auth.uid
         && request.resource.data.keys().hasOnly(['requestId', 'buyerId', 'sellerId', 'partId', 'title', 'price'])
@@ -259,6 +259,8 @@ service cloud.firestore {
     match /returns/{id} {
       allow get: if isAdmin() || (request.auth != null && (resource == null || request.auth.uid in [resource.data.buyerId, resource.data.sellerId]));
       allow list: if isAdmin() || (request.auth != null && resource.data.sellerId == request.auth.uid);
+      allow update: if isOwner(resource.data.sellerId) && resource.data.status == 'refunded' && resource.data.get('restocked', false) == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['restocked']) && request.resource.data.restocked == true;
       allow create: if cfg('returnsOn', true)
         && request.resource.data.keys().hasOnly(['buyerId', 'sellerId', 'title', 'type', 'reason', 'images', 'status'])
         && request.resource.data.type in ['damaged', 'different', 'mismatch', 'unfit', 'dislike']

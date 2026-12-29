@@ -2,14 +2,15 @@
 import { el, page, card } from '../../core/dom.js';
 import { getFirebase } from '../../core/firebase.js';
 import { words } from '../../core/i18n.js';
+import defaults from './defaults.js';
 
 const ids = ['about', 'contact', 'privacy', 'terms', 'refund', 'content-policy'];
 const ref = (fb, id) => fb.store.doc(fb.db, 'pages', id);
 
-const view = (id) => async ({ t }) => {
+const view = (id) => async ({ t, lang }) => {
   const fb = await getFirebase();
   const text = fb && (await fb.store.getDoc(ref(fb, id))).data()?.text;
-  return page(t(`pages.${id}`), '', el('div', { className: 'card pre', textContent: text || t('pages.empty') }));
+  return page(t(`pages.${id}`), '', el('div', { className: 'card pre', textContent: text || defaults[id]?.[lang] || t('pages.empty') }));
 };
 
 async function edit({ t }, fb) {

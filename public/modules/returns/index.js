@@ -1,3 +1,4 @@
+import { touch } from '../../core/catalog.js';
 import { el, card } from '../../core/dom.js';
 import { words } from '../../core/i18n.js';
 import { textForm, choice } from '../../core/textform.js';
@@ -51,6 +52,13 @@ async function onOrder({ t }, fb, id, order, role) {
   return el('div', { className: 'card' }, el('strong', { textContent: `${t('returns.title')}: ${t(`returns.${saved.status}`)}` }), el('p', { textContent: saved.type ? t(`returns.${saved.type}`) : '' }), el('p', { textContent: saved.reason }), photos(t, fb, id, saved.images),
     saved.sellerNote ? el('p', { textContent: saved.sellerNote }) : null,
     ...(role === 'seller' && saved.status === 'requested' ? [set('approved'), textForm(t, t('returns.why'), t('returns.do_rejected'), (sellerNote) => fb.store.updateDoc(ref, { status: 'rejected', sellerNote }))] : []),
+    role === 'seller' && saved.status === 'refunded' && !saved.restocked ? choice(t, t('returns.restock'), async () => {
+      const batch = fb.store.writeBatch(fb.db);
+      batch.update(fb.store.doc(fb.db, 'parts', order.partId), { stock: fb.store.increment(order.qty) });
+      batch.update(ref, { restocked: true });
+      await batch.commit();
+      await touch(fb, { id: order.partId });
+    }) : null,
     role === 'buyer' && saved.status === 'rejected' ? el('a', { className: 'btn', href: `#/complaints?order=${id}`, textContent: t('returns.escalate') }) : null);
 }
 
@@ -89,5 +97,5 @@ export default {
   id: 'returns',
   requires: ['orders'],
   slots: { 'store:manage': [{ order: 30, label: 'returns.title', render: sellerTab }], 'order:sections': [{ render: onOrder }], 'admin:tabs': [{ order: 20, label: 'returns.title', render: adminTab }] },
-  strings: words({ photos: ['صور المنتج (من 1 لـ3)', 'Photos (1 to 3)'], count: ['ارفع من صورة لـ3 صور.', 'Upload 1 to 3 photos.'], kind: ['نوع المشكلة', 'Problem type'], damaged: ['وصل تالف أو مكسور', 'Damaged'], different: ['منتج مختلف', 'Wrong item'], mismatch: ['غير مطابق للوصف', 'Not as described'], unfit: ['مش مناسب لعربيتي', 'Does not fit my car'], dislike: ['وصل ومعجبنيش', 'Changed my mind'], expired: ['مدة المرتجع انتهت أو المنتج بدون مرتجع.', 'Return window closed.'], why: ['سبب الرفض', 'Reason for rejecting'], escalate: ['صعّد كشكوى للإدارة', 'Escalate to admin'], title: ['المرتجعات', 'Returns'], reason: ['سبب الإرجاع', 'Return reason'], ask: ['اطلب إرجاع', 'Request return'], requested: ['في انتظار التاجر', 'Waiting for seller'], approved: ['وافق التاجر، مع الإدارة للاسترداد', 'Approved, awaiting refund'], rejected: ['التاجر رفض', 'Rejected'], refunded: ['تم الاسترداد', 'Refunded'], do_approved: ['موافقة', 'Approve'], do_rejected: ['رفض', 'Reject'], do_refunded: ['تم رد المبلغ', 'Mark refunded'], none: ['مفيش مرتجعات.', 'No returns.'] }),
+  strings: words({ photos: ['صور المنتج (من 1 لـ3)', 'Photos (1 to 3)'], count: ['ارفع من صورة لـ3 صور.', 'Upload 1 to 3 photos.'], kind: ['نوع المشكلة', 'Problem type'], damaged: ['وصل تالف أو مكسور', 'Damaged'], different: ['منتج مختلف', 'Wrong item'], mismatch: ['غير مطابق للوصف', 'Not as described'], unfit: ['مش مناسب لعربيتي', 'Does not fit my car'], dislike: ['وصل ومعجبنيش', 'Changed my mind'], expired: ['مدة المرتجع انتهت أو المنتج بدون مرتجع.', 'Return window closed.'], restock: ['رجّع الكمية للمخزون (لو القطعة سليمة)', 'Return to stock (if undamaged)'], why: ['سبب الرفض', 'Reason for rejecting'], escalate: ['صعّد كشكوى للإدارة', 'Escalate to admin'], title: ['المرتجعات', 'Returns'], reason: ['سبب الإرجاع', 'Return reason'], ask: ['اطلب إرجاع', 'Request return'], requested: ['في انتظار التاجر', 'Waiting for seller'], approved: ['وافق التاجر، مع الإدارة للاسترداد', 'Approved, awaiting refund'], rejected: ['التاجر رفض', 'Rejected'], refunded: ['تم الاسترداد', 'Refunded'], do_approved: ['موافقة', 'Approve'], do_rejected: ['رفض', 'Reject'], do_refunded: ['تم رد المبلغ', 'Mark refunded'], none: ['مفيش مرتجعات.', 'No returns.'] }),
 };

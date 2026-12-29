@@ -1,3 +1,4 @@
+import { pushBatch } from '../_shared/request-push.js';
 // إشعار الطرف الآخر في الطلب، أو إشعار جماعي من الأدمن.
 import { userId } from './kyc-image.js';
 import { connect } from '../_shared/db.js';
@@ -37,20 +38,14 @@ export async function onRequestPost({ request, env }) {
     let notice = await db.get(`requestNotices/${body.requestId}`);
     if (!notice) {
       const id = () => crypto.randomUUID().replaceAll('-', '');
-      await db.commit([db.write(`requestNotices/${body.requestId}`, { pushed: 0 }, { create: true })]);
+      await db.commit([db.write(`requestNotices/${body.requestId}`, { pushed: 0, done: false }, { create: true })]);
       for (let i = 0; i < sellers.length; i += 400) {
         await db.commit(sellers.slice(i, i + 400).map((to) => db.write(`notifications/${id()}`, { to, type: 'request', orderId: '', read: false }, { create: true, stamp: 'createdAt' })));
       }
       notice = await db.get(`requestNotices/${body.requestId}`);
     }
     if (cfg.pushAll === false || notice.pushed >= sellers.length) return Response.json({ more: false }, { status: 201 });
-    const end = notice.pushed + 18;
-    await db.commit([db.write(`requestNotices/${body.requestId}`, { pushed: end }, { guard: notice.updateTime })]);
-    for (const to of sellers.slice(notice.pushed, end)) {
-      const sub = await db.get(`pushSubs/${to}`);
-      if (sub) await push(env, sub.endpoint).catch(() => {});
-    }
-    return Response.json({ more: end < sellers.length }, { status: 201 });
+    return Response.json({ more: await pushBatch(env, db, body.requestId, notice, sellers) }, { status: 201 });
   }
   if (body.returnId) {
     if (!/^[A-Za-z0-9]{1,128}$/.test(body.returnId)) return reply(400);

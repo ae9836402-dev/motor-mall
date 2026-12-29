@@ -1,5 +1,6 @@
 // الدفع أونلاين بالضمان: دفع، تحرير، قرار الأدمن، سحب، وتجميد تلقائي.
 import { cancel } from './order.js';
+import { pushBatch } from '../_shared/request-push.js';
 import { userId } from './kyc-image.js';
 import { connect } from '../_shared/db.js';
 import { notify } from '../_shared/notify.js';
@@ -95,7 +96,7 @@ async function decide(db, id, status) {
 }
 
 // سكوت العميل بعد الشحن: المبلغ يتجمد والأدمن يقرر، ومش بيتحول تلقائي.
-async function sweep(db) {
+async function sweep(db, env) {
   const days = (await db.get('settings/escrow'))?.autoDays ?? 7;
   const old = (await db.find('orders', 'status', 'delivered')).filter((o) => o.payment === 'online' && Date.parse(o.shippedAt) < Date.now() - days * 864e5);
   let frozen = 0;
@@ -119,6 +120,12 @@ async function sweep(db) {
   for (const o of (await db.find('orders', 'status', 'awaiting_payment')).filter((x) => Date.parse(x.createdAt) < Date.now() - 864e5).slice(0, 5)) {
     if ((await cancel(db, o.buyerId, o.id)).ok) cancelled++;
   }
+  // إكمال تنبيهات طلبات القطع اللي ما خلصتش.
+  const [waiting] = await db.find('requestNotices', 'done', false);
+  if (waiting && (await db.get('settings/limits'))?.pushAll !== false) {
+    const sellers = (await db.find('kyc', 'status', 'approved')).map((x) => x.id);
+    await pushBatch(env, db, waiting.id, waiting, sellers);
+  }
   return ok({ frozen, released, cancelled });
 }
 
@@ -126,7 +133,7 @@ export async function onRequestPost({ request, env }) {
   const token = request.headers.get('Authorization')?.replace('Bearer ', '');
   const body = await request.json().catch(() => ({}));
   try {
-    if (body.action === 'sweep') return env.CRON_SECRET && token === env.CRON_SECRET ? await sweep(await connect(env)) : fail('forbidden', 403);
+    if (body.action === 'sweep') return env.CRON_SECRET && token === env.CRON_SECRET ? await sweep(await connect(env), env) : fail('forbidden', 403);
     const uid = token && await userId(token, env);
     if (!uid) return fail('login', 401);
     const db = await connect(env);

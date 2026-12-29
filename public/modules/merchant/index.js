@@ -47,7 +47,7 @@ async function view(ctx) {
     if (tab.badge) safely(() => tab.badge(fb, user.uid, scoped.storeId), 0).then((n) => { if (n) button.append(el('b', { className: 'count', textContent: n })); });
     return button;
   }));
-  const start = Math.max(0, tabs.findIndex((x) => x.label.startsWith(`${param('tab')}.`)));
+  const start = Math.max(0, tabs.findIndex((x) => x.label === param('tab') || x.label.startsWith(`${param('tab')}.`)));
   if (!stores.length) createStore();
   else if (tabs.length) open(tabs[start], bar.children[start]);
   return head(top, bar, body);

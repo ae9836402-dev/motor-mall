@@ -1,6 +1,6 @@
     match /complaints/{id} {
       allow get: if isAdmin() || (request.auth != null && (resource == null || request.auth.uid in [resource.data.uid, resource.data.againstId]));
-      allow list: if isAdmin() || (request.auth != null && request.auth.uid in [resource.data.uid, resource.data.againstId]);
+      allow list: if isAdmin() || (request.auth != null && (request.auth.uid == resource.data.uid || request.auth.uid == resource.data.againstId));
       allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'againstId', 'orderId', 'type', 'text', 'images', 'status', 'createdAt'])
         && request.resource.data.status == 'open' && request.resource.data.createdAt == request.time

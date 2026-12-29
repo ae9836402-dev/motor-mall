@@ -49,6 +49,6 @@ async function appeals({ t }, fb) {
 export default {
   id: 'moderation',
   requires: ['parts', 'stores'],
-  slots: { 'part:moderate': [{ actions }], 'store:manage': [{ order: 3, render: seller }], 'admin:tabs': [{ order: 23, label: 'moderation.images', render: images }, { order: 22, label: 'moderation.appeals', render: appeals }] },
-  strings: words({ reason: ['سبب الإخفاء', 'Reason'], hide: ['إخفاء', 'Hide'], restore: ['استرجاع', 'Restore'], reject: ['رفض التظلم', 'Reject appeal'], hidden: ['قطع مخفية', 'Hidden parts'], appeal: ['اكتب تظلمك', 'Your appeal'], send: ['ابعت', 'Send'], images: ['صور محتاجة مراجعة', 'Flagged images'], noFlags: ['مفيش صور معلّمة.', 'No flagged images.'], safe: ['الصورة سليمة', 'Image is fine'], appeals: ['التظلمات', 'Appeals'], none: ['مفيش تظلمات.', 'No appeals.'] }),
+  slots: { 'part:moderate': [{ actions }], 'store:manage': [{ order: 58, label: 'moderation.sellerTab', render: seller }], 'admin:tabs': [{ order: 23, label: 'moderation.images', render: images }, { order: 22, label: 'moderation.appeals', render: appeals }] },
+  strings: words({ sellerTab: ['مخالفات المحتوى', 'Content warnings'], reason: ['سبب الإخفاء', 'Reason'], hide: ['إخفاء', 'Hide'], restore: ['استرجاع', 'Restore'], reject: ['رفض التظلم', 'Reject appeal'], hidden: ['قطع مخفية', 'Hidden parts'], appeal: ['اكتب تظلمك', 'Your appeal'], send: ['ابعت', 'Send'], images: ['صور محتاجة مراجعة', 'Flagged images'], noFlags: ['مفيش صور معلّمة.', 'No flagged images.'], safe: ['الصورة سليمة', 'Image is fine'], appeals: ['التظلمات', 'Appeals'], none: ['مفيش تظلمات.', 'No appeals.'] }),
 };
