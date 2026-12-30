@@ -151,3 +151,9 @@ body > footer a { color: #fff; }
 .theme-carbon .card { background: var(--t-card); border-color: var(--t-accent); }
 .theme-sunset { background: var(--t-bg); color: var(--t-text); }
 .theme-sunset .card { background: var(--t-card); border-color: var(--t-accent); }
+
+/* شاشة التحميل */
+.booting #seo { display: none; }
+.booting body:has(> #seo)::before { content: ''; position: fixed; inset: 0; margin: auto; width: 96px; height: 96px; border-radius: 50%; background: url('/logo.png') center / cover; animation: pulse 1s ease-in-out infinite alternate; }
+@keyframes pulse { to { transform: scale(1.08); opacity: .6; } }
+:root[data-theme="dark"] body { background: var(--bg); }

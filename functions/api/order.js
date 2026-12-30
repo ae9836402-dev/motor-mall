@@ -110,6 +110,12 @@ async function release(db, uid, seller) {
   return Response.json({ released: orders.length });
 }
 
+// الشراء يحتاج بريد متأكد (حسابات جوجل متأكدة تلقائيًا).
+async function verified(token, env) {
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${env.FIREBASE_API_KEY}`, { method: 'POST', body: JSON.stringify({ idToken: token }) });
+  return res.ok && (await res.json()).users?.[0]?.emailVerified !== false;
+}
+
 export async function onRequestPost({ request, env }) {
   const token = request.headers.get('Authorization')?.replace('Bearer ', '');
   const uid = token && await userId(token, env);
@@ -125,6 +131,7 @@ export async function onRequestPost({ request, env }) {
         if (id && env.KYC) await patch(env, base, id).catch((error) => console.error(error.message));
       }
     } };
+    if (!['release', 'cancel'].includes(body.action) && !(await verified(token, env))) return fail('unverified', 403);
     if (body.action === 'release') return await release(db, uid, body.seller);
     return body.action === 'cancel' ? await cancel(db, uid, body.id) : await create(db, uid, body, env);
   } catch (error) {

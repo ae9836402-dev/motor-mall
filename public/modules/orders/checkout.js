@@ -60,11 +60,14 @@ export async function checkout(ctx, lines, clear) {
         if (!coupon || !lines.some((l) => l.part.ownerId === coupon.ownerId)) { note.textContent = t('orders.badCoupon'); button.disabled = false; return; }
       }
       const payment = methods?.value() ?? 'cod';
+      await fb.authInstance.currentUser.reload?.();
+      await fb.authInstance.currentUser.getIdToken(true);
+      if (fb.authInstance.currentUser.emailVerified === false) throw new Error('unverified');
       const made = await data.create(fb, lines, shipping, coupon, payment); clear();
       const list = [shipping, ...saved.filter((a) => a.address !== shipping.address)].slice(0, 5);
       await fb.store.setDoc(book, { list }).catch((error) => console.error(error)); if (payment === 'online') await methods.start(made.orderIds).catch((error) => console.error(error));
       location.hash = '/orders'; }
-    catch (error) { console.error(error); note.textContent = t('orders.failedOrder'); button.disabled = false; }
+    catch (error) { console.error(error); note.textContent = t(error.message === 'unverified' ? 'orders.errUnverified' : 'orders.failedOrder'); button.disabled = false; }
   });
   if (code) code.onchange = () => preview().catch((error) => console.error(error));
   await preview();
