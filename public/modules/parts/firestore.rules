@@ -4,7 +4,7 @@
         && (resource == null || (resource.data.ownerId == request.auth.uid && resource.data.get('hidden', false) == false))
         && !('hidden' in request.resource.data)
         && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.storeId.matches(request.auth.uid + '_[1-5]')
+        && request.resource.data.storeId.matches(request.auth.uid + '_[0-9]{1,3}')
         && request.resource.data.condition in ['new', 'aftermarket', 'used', 'refurbished']
         && request.resource.data.fits is list && request.resource.data.fits.size() >= 1 && request.resource.data.fits.size() <= 10
         && request.resource.data.returnDays is int && request.resource.data.returnDays >= 0 && request.resource.data.returnDays <= 365

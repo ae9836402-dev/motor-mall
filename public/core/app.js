@@ -24,7 +24,7 @@ document.body.replaceChildren(
   el('a', { href: '#main', className: 'skip', textContent: t('skip'), onclick: (e) => { e.preventDefault(); outlet.focus(); } }),
   header.node,
   outlet,
-  el('footer', {}, el('nav', { className: 'filters' }, ...(slots.footer ?? []).map((l) => el('a', { href: `#${l.path}`, textContent: t(l.label) }))), el('p', { textContent: site.tagline[lang] })),
+  el('footer', {}, el('nav', { className: 'filters' }, ...(slots.footer ?? []).map((l) => el('a', { href: `#${l.path}`, textContent: t(l.label) })), el('a', { href: '/faq', textContent: lang === 'ar' ? 'الأسئلة الشائعة' : 'FAQ' })), el('p', { textContent: site.tagline[lang] })),
 );
 
 const message = (title, hint) => page(t(title), t(hint), el('a', { href: '#/', className: 'btn', textContent: t('home') }));

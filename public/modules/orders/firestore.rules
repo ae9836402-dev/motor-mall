@@ -2,12 +2,14 @@
       allow read: if isAdmin() || isOwner(resource.data.buyerId) || isOwner(resource.data.sellerId);
       // الإنشاء والإلغاء من السيرفر فقط.
       allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'carrier', 'tracking', 'fee', 'completedAt', 'shippedAt'])
-        && ((isOwner(resource.data.sellerId) && resource.data.status == 'pending' && request.resource.data.status == 'accepted')
+        && ((isOwner(resource.data.sellerId) && resource.data.status == 'pending' && request.resource.data.status == 'accepted'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))
           || (isOwner(resource.data.sellerId) && resource.data.status == 'accepted' && request.resource.data.status == 'delivered'
             && request.resource.data.carrier != '' && request.resource.data.tracking != '' && request.resource.data.shippedAt == request.time
             && (!cfg('commissionOn', true) || cfg('subscriptionMode', false) || cfg('freeUntil', 0) > request.time.toMillis() || 'fee' in resource.data || charged(id)))
           || (isOwner(resource.data.buyerId) && resource.data.get('payment', 'cod') != 'online' && resource.data.status == 'delivered' && request.resource.data.status == 'completed'
-            && request.resource.data.completedAt == request.time));
+            && request.resource.data.completedAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'completedAt'])));
       allow update: if isOwner(resource.data.sellerId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stage'])
         && ((resource.data.status == 'accepted' && (request.resource.data.stage == 'preparing' || request.resource.data.stage == 'packed'))
           || (resource.data.status == 'delivered' && request.resource.data.stage == 'out'));

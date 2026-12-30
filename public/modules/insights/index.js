@@ -15,7 +15,7 @@ async function load(fb, uid, storeId) {
 async function rating(fb, parts) {
   const ids = parts.slice(0, 90).map((p) => p.id);
   const stars = [];
-  for (let i = 0; i < ids.length; i += 30) stars.push(...(await safely(() => rows(fb, 'reviews', fb.store.where('partId', 'in', ids.slice(i, i + 30))), [])).map((r) => r.rating));
+  for (let i = 0; i < ids.length; i += 30) stars.push(...(await safely(() => rows(fb, 'reviews', fb.store.where('partId', 'in', ids.slice(i, i + 30))), [])).map((r) => r.stars));
   return stars.length ? `${(stars.reduce((a, b) => a + b, 0) / stars.length).toFixed(1)} ★ (${stars.length})` : '—';
 }
 const kpi = (label, value) => el('div', { className: 'card kpi' }, el('strong', { textContent: value }), el('span', { textContent: label }));

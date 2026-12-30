@@ -1,3 +1,6 @@
+# كل محركات البحث ومساعدات الذكاء الاصطناعي مسموح لها.
 User-agent: *
 Allow: /
+Allow: /api/image
+Disallow: /api/
 Sitemap: https://motor-mall.pages.dev/sitemap.xml

@@ -1,5 +1,5 @@
     match /partRequests/{id} {
-      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || isSeller() || isAdmin());
+      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || (resource.data.status == 'open' && isSeller()) || isAdmin());
       allow create: if request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['uid', 'title', 'make', 'model', 'year', 'note', 'status', 'createdAt', 'budget', 'neededBy', 'image'])
         && (request.resource.data.image == '' || request.resource.data.image.matches('requests/' + request.auth.uid + '/.*'))

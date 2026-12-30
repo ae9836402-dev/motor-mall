@@ -1,0 +1,29 @@
+# موتور مول (Motor Mall)
+
+> سوق إلكتروني مصري لقطع غيار ومستلزمات السيارات من تجار متعددين. الأسعار بالجنيه المصري. An Egyptian multi-vendor marketplace for car spare parts and accessories.
+
+- البحث بماركة العربية والموديل وسنة الصنع وحالة القطعة.
+- لكل قطعة: السعر، الحالة، العربيات المتوافقة، مصاريف الشحن، ومدة المرتجع التي يحددها التاجر.
+- العميل يقدر ينشر طلب قطعة ويستقبل عروض من التجار.
+
+## الصفحات
+- [الرئيسية](https://motor-mall.pages.dev/)
+- [عن موتور مول](https://motor-mall.pages.dev/about)
+- [أسئلة شائعة](https://motor-mall.pages.dev/faq)
+- [خريطة الموقع](https://motor-mall.pages.dev/sitemap.xml)
+
+## الأقسام
+- [العفشة](https://motor-mall.pages.dev/c/suspension)
+- [الكهربا](https://motor-mall.pages.dev/c/electric)
+- [الموتور](https://motor-mall.pages.dev/c/engine)
+- [الفتيس ونقل الحركة](https://motor-mall.pages.dev/c/transmission)
+- [الفرامل](https://motor-mall.pages.dev/c/brakes)
+- [الدركسيون](https://motor-mall.pages.dev/c/steering)
+- [التبريد والتكييف](https://motor-mall.pages.dev/c/cooling)
+- [الوقود والعادم](https://motor-mall.pages.dev/c/fuel)
+- [الفلاتر والزيوت](https://motor-mall.pages.dev/c/filters)
+- [الصاج والبودي](https://motor-mall.pages.dev/c/body)
+- [الإضاءة والزجاج](https://motor-mall.pages.dev/c/lights)
+- [الصالون](https://motor-mall.pages.dev/c/interior)
+- [الكاوتش والجنوط](https://motor-mall.pages.dev/c/tyres)
+- [الإكسسوارات](https://motor-mall.pages.dev/c/accessories)

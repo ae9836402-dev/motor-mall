@@ -1,0 +1,7 @@
+body { margin: 0; font-family: Tahoma, sans-serif; line-height: 1.8; background: #f3f2f0; color: #0a0a0b; }
+header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 12px 6vw; background: #0a0a0b; }
+header a { color: #fff; text-decoration: none; display: flex; align-items: center; gap: 8px; }
+main { max-width: 800px; margin: auto; padding: 24px 16px; }
+h2 { border-inline-start: 6px solid #c8102e; padding-inline-start: 10px; }
+a { color: #c8102e; }
+@media (prefers-color-scheme: dark) { body { background: #121214; color: #f1f1f3; } a { color: #ff5a6e; } }

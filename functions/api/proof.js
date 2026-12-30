@@ -30,8 +30,14 @@ export async function onRequest({ request, env }) {
   const shared = key.match(/^(chat|requests)\/([A-Za-z0-9]+)\/[a-f0-9-]{36}$/);
   if (shared) {
     if (shared[1] === 'chat' && !(await inOrder(shared[2]))) return reply(403);
+    if (shared[1] === 'requests' && shared[2] !== uid) {
+      const read = (path) => fetch(`${root}/${path}`, { headers: { Authorization: `Bearer ${token}` } });
+      const kyc = await read(`kyc/${uid}`);
+      const seller = kyc.ok && (await kyc.json()).fields?.status?.stringValue === 'approved';
+      if (!seller && !(await read(`admins/${uid}`)).ok) return reply(403);
+    }
     const object = await env.KYC.get(key);
-    return object ? new Response(object.body, { headers: { 'Content-Type': object.httpMetadata.contentType, 'Cache-Control': 'no-store' } }) : reply(404);
+    return object ? new Response(object.body, { headers: { 'Content-Type': object.httpMetadata.contentType, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } }) : reply(404);
   }
   const match = key.match(/^proofs\/([A-Za-z0-9]+)\/[a-f0-9-]{36}$/);
   if (!match) return reply(400);
@@ -49,5 +55,5 @@ export async function onRequest({ request, env }) {
   }
   const file = await env.KYC.get(key);
   if (!file) return reply(404);
-  return new Response(file.body, { headers: { 'Content-Type': file.httpMetadata.contentType, 'Cache-Control': 'no-store' } });
+  return new Response(file.body, { headers: { 'Content-Type': file.httpMetadata.contentType, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 }
