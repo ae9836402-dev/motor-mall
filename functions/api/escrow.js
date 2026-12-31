@@ -76,6 +76,8 @@ async function withdraw(db, uid, body) {
   const cfg = (await db.get('settings/escrow')) ?? {};
   const amount = Math.round(Number(body.amount) * 100);
   const account = String(body.account ?? '').trim().slice(0, 100);
+  const kyc = await db.get(`kyc/${uid}`);
+  if (kyc && kyc.status !== 'approved') return fail('unverified', 403);
   const wallet = await db.get(`wallets/${uid}`);
   if (!(amount > 0) || !account || !METHODS.includes(body.method)) return fail('input');
   if (amount < (cfg.minWithdrawal ?? 0) * 100) return fail('min');
@@ -123,7 +125,7 @@ async function sweep(db, env) {
   // إكمال تنبيهات طلبات القطع اللي ما خلصتش.
   const [waiting] = await db.find('requestNotices', 'done', false);
   if (waiting && (await db.get('settings/limits'))?.pushAll !== false) {
-    const sellers = (await db.find('kyc', 'status', 'approved')).map((x) => x.id);
+    const sellers = [...await db.find('kyc', 'status', 'approved'), ...await db.find('kyc', 'status', 'pending')].map((x) => x.id);
     await pushBatch(env, db, waiting.id, waiting, sellers);
   }
   return ok({ frozen, released, cancelled });

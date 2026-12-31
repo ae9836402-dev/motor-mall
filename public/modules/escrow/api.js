@@ -23,7 +23,7 @@ export async function wallet({ t }, fb, uid) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     try { await call(fb, { action: 'withdraw', amount: amount.value, method: method.value, account: account.value }); dispatchEvent(new HashChangeEvent('hashchange')); }
-    catch (error) { note.textContent = t('failed'); console.error(error); }
+    catch (error) { note.textContent = t(error.message === 'unverified' ? 'escrow.needVerify' : 'failed'); console.error(error); }
   };
   return el('div', { className: 'card' }, el('h2', { textContent: `${t('escrow.balance')} ${money / 100}` }), waiting ? el('p', { textContent: `${t('escrow.waitingSum')} ${waiting / 100}` }) : null, money > 0 ? form : null,
     ...past.docs.map((d) => el('p', { textContent: `${d.data().net / 100} · ${t(`escrow.${d.data().method}`)} · ${t(`escrow.${d.data().status}`)}` })));

@@ -35,6 +35,7 @@ async function create(db, uid, body, env) {
     if (part.stock < qty) return fail('stock', 409);
     if (((await db.get(`strikes/${part.ownerId}`))?.count ?? 0) >= 3) return fail('unavailable', 409);
     const seller = part.ownerId;
+    if (['rejected', 'resubmitted'].includes((await db.get(`kyc/${seller}`))?.status)) return fail('unavailable', 409);
     if (part?.storeId && (await db.get(`stores/${part.storeId}`))?.paused) return fail('paused', 409);
     if (!blocked.has(seller)) {
       let subscription = await db.get(`subscriptions/${seller}`);

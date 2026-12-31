@@ -3,7 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function isOwner(uid) { return request.auth != null && request.auth.uid == uid; }
     function isAdmin() { return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
-    function isSeller() { return request.auth != null && get(/databases/$(database)/documents/kyc/$(request.auth.uid)).data.status == 'approved'; }
+    function isSeller() { return request.auth != null && get(/databases/$(database)/documents/kyc/$(request.auth.uid)).data.status in ['pending', 'approved']; }
     function orderOf(id) { return get(/databases/$(database)/documents/orders/$(id)).data; }
     function couponOf(code) { return get(/databases/$(database)/documents/coupons/$(code)).data; }
     function struck(uid) { return exists(/databases/$(database)/documents/strikes/$(uid)) && get(/databases/$(database)/documents/strikes/$(uid)).data.count >= 3; }
@@ -32,7 +32,9 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name', 'phone'])
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'governorate', 'city', 'address', 'cars', 'terms'])
+        && request.resource.data.get('cars', []).size() <= 5
+        && request.resource.data.get('address', '').size() <= 200
         && request.resource.data.name is string && request.resource.data.name.size() < 100
         && request.resource.data.phone is string && request.resource.data.phone.size() < 20;
     }
@@ -305,16 +307,23 @@ service cloud.firestore {
     match /nidOwners/{uid} { allow read: if isOwner(uid); }
     match /kyc/{uid} {
       allow read: if isAdmin() || isOwner(uid);
+      // أول طلب «pending» ويفتح المتجر فورًا. بعد الرفض «resubmitted» ومايبيعش غير بموافقة الإدارة.
       allow create, update: if isOwner(uid)
-        && (resource == null || resource.data.status == 'rejected')
+        && ((resource == null && request.resource.data.status == 'pending')
+          || (resource != null && resource.data.status == 'rejected' && request.resource.data.status == 'resubmitted'))
         && request.resource.data.keys().hasOnly(['fullName', 'status', 'reason', 'nid'])
         && request.resource.data.nid == get(/databases/$(database)/documents/nidOwners/$(uid)).data.cipher
         && request.resource.data.nid is string && request.resource.data.nid.size() < 200
-        && request.resource.data.status == 'pending' && request.resource.data.reason == ''
+        && request.resource.data.reason == ''
         && request.resource.data.fullName is string && request.resource.data.fullName.size() < 100;
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reason'])
         && request.resource.data.status in ['approved', 'rejected'];
+    }
+    // علامة التحقق العامة: الإدارة فقط تكتبها.
+    match /verified/{uid} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
     match /settings/app {
       allow read: if true;

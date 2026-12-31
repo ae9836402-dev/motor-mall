@@ -13,7 +13,10 @@ export async function request({ t }) {
   if (!user) return screen(el('a', { href: '#/login', className: 'btn', textContent: t('sellers.login') }));
   const ref = fb.store.doc(fb.db, 'kyc', user.uid);
   const saved = (await fb.store.getDoc(ref)).data();
-  if (saved?.status === 'approved' || saved?.status === 'pending') return screen(text(`sellers.${saved.status}`));
+  if (saved && saved.status !== 'rejected') {
+    const open = saved.status !== 'resubmitted';
+    return screen(text(`sellers.${saved.status}`), open ? el('a', { className: 'btn', href: '#/merchant', textContent: t('sellers.openStore') }) : null);
+  }
 
   const name = el('input', { required: true, maxLength: 80 });
   const number = el('input', { required: true, inputMode: 'numeric', pattern: '[0-9]{14}', maxLength: 14, autocomplete: 'off' });
@@ -31,8 +34,11 @@ export async function request({ t }) {
       const { cipher } = await nationalId(fb, { number: number.value });
       await upload(fb, 'front', front.files[0]);
       await upload(fb, 'back', back.files[0]);
-      await fb.store.setDoc(ref, { fullName: name.value.trim(), status: 'pending', reason: '', nid: cipher });
-      form.replaceWith(text('sellers.pending'));
+      await fb.store.setDoc(ref, { fullName: name.value.trim(), status: saved ? 'resubmitted' : 'pending', reason: '', nid: cipher });
+      if (saved) return void form.replaceWith(text('sellers.resubmitted'));
+      // المتجر اتفتح: تحديث الصفحة علشان القوائم تعرف إنك بقيت بائع.
+      location.hash = '#/merchant';
+      location.reload();
     } catch (error) {
       console.error(error);
       note.textContent = t(String(error.message).endsWith('409') ? 'sellers.duplicate' : 'sellers.error');

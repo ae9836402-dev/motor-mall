@@ -1,2 +1,15 @@
-{ "name": "autoparts", "private": true, "type": "module",
-  "scripts": { "test": "node --test tests/*.test.mjs", "rules": "node scripts/build-rules.mjs", "dev": "npx serve public" } }
+{
+  "name": "autoparts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preload": "node scripts/preload.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "rules": "node scripts/build-rules.mjs",
+    "dev": "npx serve public",
+    "build": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
+  }
+}

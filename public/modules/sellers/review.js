@@ -1,10 +1,11 @@
+import { touch } from '../../core/catalog.js';
 // تبويب الأدمن: مراجعة طلبات التوثيق.
 import { el } from '../../core/dom.js';
 import { imageUrl, nationalId } from './api.js';
 
 export async function review({ t }, fb) {
-  const { collection, query, where, getDocs, doc, updateDoc } = fb.store;
-  const found = await getDocs(query(collection(fb.db, 'kyc'), where('status', '==', 'pending')));
+  const { collection, query, where, getDocs, doc, writeBatch } = fb.store;
+  const found = await getDocs(query(collection(fb.db, 'kyc'), where('status', 'in', ['pending', 'resubmitted'])));
   if (found.empty) return el('p', { className: 'card', textContent: t('sellers.none') });
   return el('div', {}, ...found.docs.map((item) => {
     const images = el('div', {});
@@ -18,7 +19,19 @@ export async function review({ t }, fb) {
     } });
     const decide = (status) => el('button', { type: 'button', textContent: t(`sellers.${status}Action`), onclick: async () => {
       if (status === 'rejected' && !reason.value.trim()) return reason.focus();
-      try { await updateDoc(doc(fb.db, 'kyc', item.id), { status, reason: reason.value.trim() }); card.remove(); }
+      try {
+        const batch = writeBatch(fb.db);
+        batch.update(doc(fb.db, 'kyc', item.id), { status, reason: reason.value.trim() });
+        if (status === 'approved') batch.set(doc(fb.db, 'verified', item.id), { at: Date.now() });
+        else {
+          // المرفوض: نشيل علامة التحقق ونخفي قطعه.
+          batch.delete(doc(fb.db, 'verified', item.id));
+          for (const part of (await getDocs(query(collection(fb.db, 'parts'), where('ownerId', '==', item.id)))).docs) batch.update(part.ref, { active: false, hidden: true });
+        }
+        await batch.commit();
+        if (status === 'rejected') await touch(fb, { all: true });
+        card.remove();
+      }
       catch (error) { console.error(error); images.textContent = t('failed'); }
     } });
     if (item.data().nid) {

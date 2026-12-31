@@ -18,7 +18,7 @@ export async function onRequest({ request, env, waitUntil }) {
   const uid = token && await userId(token, env);
   if (!uid) return reply(401);
   const kyc = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/kyc/${uid}`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!kyc.ok || (await kyc.json()).fields?.status?.stringValue !== 'approved') return reply(403);
+  if (!kyc.ok || !['pending', 'approved'].includes((await kyc.json()).fields?.status?.stringValue)) return reply(403);
   if (Number(request.headers.get('Content-Length')) > MAX) return reply(413);
   const body = await request.arrayBuffer();
   if (body.byteLength > MAX) return reply(413);

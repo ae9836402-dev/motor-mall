@@ -33,7 +33,7 @@ export async function onRequest({ request, env }) {
     if (shared[1] === 'requests' && shared[2] !== uid) {
       const read = (path) => fetch(`${root}/${path}`, { headers: { Authorization: `Bearer ${token}` } });
       const kyc = await read(`kyc/${uid}`);
-      const seller = kyc.ok && (await kyc.json()).fields?.status?.stringValue === 'approved';
+      const seller = kyc.ok && ['pending', 'approved'].includes((await kyc.json()).fields?.status?.stringValue);
       if (!seller && !(await read(`admins/${uid}`)).ok) return reply(403);
     }
     const object = await env.KYC.get(key);

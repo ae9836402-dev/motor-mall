@@ -1,3 +1,4 @@
+import { myCar } from '../../core/mycar.js';
 import { el, field, card } from '../../core/dom.js';
 import { getFirebase } from '../../core/firebase.js';
 import { currentUser } from '../../core/session.js';
@@ -21,7 +22,7 @@ export async function checkout(ctx, lines, clear) {
     phone: el('input', { type: 'tel', required: true }),
     altPhone: el('input', { type: 'tel' }),
     time: el('input', { maxLength: 100 }),
-    car: el('input', { maxLength: 100 }),
+    car: el('input', { maxLength: 100, value: [myCar().make, myCar().model, myCar().year].filter(Boolean).join(' ') }),
     chassis: el('input', { maxLength: 30 }),
     notes: el('input', { maxLength: 200 }),
   };

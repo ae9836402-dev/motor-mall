@@ -34,7 +34,7 @@ async function subscriptions({ t }, fb) {
   const { query, collection, where, getDocs, setDoc } = fb.store;
   const s = { subscriptionDays: 30, ...(await fb.store.getDoc(doc(fb, 'settings', 'app'))).data() };
   if (!s.subscriptionMode) return card(t('dues.modeCommission'));
-  const sellers = (await getDocs(query(collection(fb.db, 'kyc'), where('status', '==', 'approved')))).docs;
+  const sellers = (await getDocs(query(collection(fb.db, 'kyc'), where('status', 'in', ['pending', 'approved'])))).docs;
   return el('div', {}, ...await Promise.all(sellers.map(async (seller) => {
     let until = (await fb.store.getDoc(doc(fb, 'subscriptions', seller.id))).data()?.until;
     const text = el('span', {});

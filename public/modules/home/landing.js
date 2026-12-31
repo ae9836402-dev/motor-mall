@@ -47,11 +47,17 @@ export function landing(sections, cars, lang) {
   const { top, rest } = lang === 'en' ? english : arabic;
   if (!document.querySelector('link[data-lp]')) document.head.append(el('link', { rel: 'stylesheet', href: '/modules/home/landing.css', 'data-lp': '' }));
   const head = parse(top), tail = parse(rest);
-  const root = el('div', {}, head, sections.length ? el('div', { className: 'live' }, ...sections) : null, tail);
+  const live = el('div', { className: 'live' });
+  const root = el('div', {}, head, live, tail);
+  Promise.resolve(sections).then((list) => { live.append(...list.filter(Boolean)); globalThis.ScrollTrigger?.refresh(); });
   const form = head.querySelector('form');
-  const { make, model } = carPicker(cars, lang);
+  let { make, model } = carPicker([], lang);
   const year = years(labels(lang).year), cond = condSelect(lang);
   form.querySelector('button').before(make, model, year, cond);
+  Promise.resolve(cars).then((list) => {
+    const next = carPicker(list ?? [], lang);
+    make.replaceWith(next.make); model.replaceWith(next.model); ({ make, model } = next);
+  });
   form.onsubmit = (e) => { e.preventDefault(); location.hash = `#/parts?${new URLSearchParams({ q: form.q.value, make: make.value, model: model.value, year: year.value, cond: cond.value })}`; };
   root.querySelectorAll('[data-find]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); head.querySelector('#find').scrollIntoView({ behavior: 'smooth', block: 'center' }); }; });
 

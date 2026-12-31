@@ -1,3 +1,4 @@
+import { myCar } from '../../core/mycar.js';
 // العميل ينشر القطعة المطلوبة، والتاجر يرد بقطعة معروضة عنده، والشراء من السلة العادية.
 import { el, page, card, field } from '../../core/dom.js';
 import { getFirebase } from '../../core/firebase.js';
@@ -59,8 +60,8 @@ async function view(ctx) {
   const l = labels(lang);
 
   const title = el('input', { required: true, minLength: 3, maxLength: 100 });
-  const { make, model } = carPicker(cars, lang);
-  const year = years(l.year);
+  const { make, model } = carPicker(cars, lang, myCar());
+  const year = years(l.year, myCar().year);
   make.required = year.required = true;
   const note = el('textarea', { maxLength: 500 });
   const budget = el('input', { type: 'number', min: '0', step: 'any' });

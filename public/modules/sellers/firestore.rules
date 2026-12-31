@@ -1,13 +1,20 @@
     match /kyc/{uid} {
       allow read: if isAdmin() || isOwner(uid);
+      // أول طلب «pending» ويفتح المتجر فورًا. بعد الرفض «resubmitted» ومايبيعش غير بموافقة الإدارة.
       allow create, update: if isOwner(uid)
-        && (resource == null || resource.data.status == 'rejected')
+        && ((resource == null && request.resource.data.status == 'pending')
+          || (resource != null && resource.data.status == 'rejected' && request.resource.data.status == 'resubmitted'))
         && request.resource.data.keys().hasOnly(['fullName', 'status', 'reason', 'nid'])
         && request.resource.data.nid == get(/databases/$(database)/documents/nidOwners/$(uid)).data.cipher
         && request.resource.data.nid is string && request.resource.data.nid.size() < 200
-        && request.resource.data.status == 'pending' && request.resource.data.reason == ''
+        && request.resource.data.reason == ''
         && request.resource.data.fullName is string && request.resource.data.fullName.size() < 100;
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reason'])
         && request.resource.data.status in ['approved', 'rejected'];
+    }
+    // علامة التحقق العامة: الإدارة فقط تكتبها.
+    match /verified/{uid} {
+      allow read: if true;
+      allow write: if isAdmin();
     }

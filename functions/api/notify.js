@@ -33,7 +33,7 @@ export async function onRequestPost({ request, env }) {
     if (!request_ || request_.uid !== uid) return reply(403);
     const cfg = (await db.get('settings/limits')) ?? {};
     if (cfg.requestNotify === false) return reply(201);
-    const sellers = (await db.find('kyc', 'status', 'approved')).map((x) => x.id).filter((id) => id !== uid);
+    const sellers = [...await db.find('kyc', 'status', 'approved'), ...await db.find('kyc', 'status', 'pending')].map((x) => x.id).filter((id) => id !== uid);
     // المؤشر المحفوظ بيمنع التكرار: الإشعار جوه الموقع مرة، والتنبيه على دفعات.
     let notice = await db.get(`requestNotices/${body.requestId}`);
     if (!notice) {
